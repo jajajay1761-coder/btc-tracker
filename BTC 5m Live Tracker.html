@@ -152,6 +152,8 @@ function getStart(){
   if(S.official!=null){S.startSrc='Polymarket';return S.official;}
   const t0=S.ts*1000,k=S.ticks.find(x=>x.src==='Chainlink'&&x.t>=t0&&x.t<t0+6000);
   if(k){S.startSrc='Chainlink tick';return k.p;}
+  const cc=(S.cn||[]).find(x=>x.t===S.ts);
+  if(cc){S.startSrc='approx (Coinbase)';return cc.o;}
   if(S.approx!=null){S.startSrc='approx (Coinbase)';return S.approx;}
   return null;
 }
