@@ -25,6 +25,7 @@ canvas{width:100%;height:150px;display:block;margin-top:8px}
 .tog{display:inline-flex;border:1px solid var(--bd);border-radius:8px;overflow:hidden}.tog button{background:none;border:0;color:var(--mu);padding:5px 12px;font-weight:700;font-size:13px}.tog button.on{background:var(--ac);color:#fff}
 .seg{display:flex;gap:4px;margin:10px 0}.seg i{flex:1;height:8px;border-radius:4px;background:var(--bd)}.seg i.up{background:var(--up)}.seg i.dn{background:var(--dn)}
 table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}td{padding:3px 2px;text-align:right}td:first-child{text-align:left}
+.in{width:72px;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:6px;font-size:14px}
 </style>
 </head>
 <body>
@@ -43,6 +44,7 @@ table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:ta
   <div style="text-align:right"><div class="lbl">Target</div><div class="price" id="sp" style="font-size:22px">—</div></div></div>
   <div class="sm" id="delta"></div>
   <div class="sm" id="src"></div>
+  <div class="row" style="margin-top:8px;justify-content:flex-start"><input id="tin" inputmode="decimal" placeholder="Type target from Polymarket app" style="flex:1;min-width:0;background:var(--bg);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:8px;font-size:14px"><button id="tset" class="pill" style="color:var(--ac);border-color:var(--ac);background:none">Set</button><button id="tauto" class="pill" style="background:none">Auto</button></div>
 </div>
 
 <div class="card">
@@ -52,6 +54,9 @@ table{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:ta
 </div>
 
 <div class="card"><div class="lbl">Live call-out · <span id="mlab">5m</span></div><div id="call" style="margin-top:6px">—</div></div>
+<div class="card"><div class="lbl">Trade planner (example sizing)</div>
+<div class="row" style="justify-content:flex-start;gap:12px;margin-top:8px"><label class="sm">Shares<br><input class="in" id="psh" type="number" value="5"></label><label class="sm">Take profit (¢)<br><input class="in" id="ptp" type="number" value="10"></label><label class="sm">Min edge (¢)<br><input class="in" id="pme" type="number" value="5"></label></div>
+<div id="plan" style="margin-top:10px">—</div></div>
 <div class="card"><div class="lbl">Flip watch</div><div class="grid" id="flip"></div></div>
 <div class="card"><div class="lbl">BTC-USD 1m candles · Bollinger · target</div><canvas id="c3" style="height:200px"></canvas></div>
 <div class="card"><div class="row"><div class="lbl">Order book</div><div class="tog" id="obt"><button data-s="up" class="on">UP</button><button data-s="dn">DOWN</button></div></div><div id="ob" class="sm">loading…</div></div>
@@ -113,7 +118,7 @@ async function fallbackPrice(){
 
 /* ---------- window + market ---------- */
 async function loadWindow(ts){
-  S.ts=ts;S.official=null;S.approx=null;S.tok=null;S.pm=null;S.pS=null;S.ph=[];S.mh=[];S.call=null;
+  S.ts=ts;S.official=null;S.approx=null;S.tok=null;S.pm=null;S.pS=null;S.ph=[];S.mh=[];S.call=null;S.manual=null;
   try{
     const k=await jget(`https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=60&start=${new Date((ts-1800)*1000).toISOString()}&end=${new Date((ts+60)*1000).toISOString()}`);
     const c=k.slice().reverse(),rets=[];
@@ -143,6 +148,7 @@ async function pollMarket(){
   }catch(e){}
 }
 function getStart(){
+  if(S.manual!=null){S.startSrc='manual (you)';return S.manual;}
   if(S.official!=null){S.startSrc='Polymarket';return S.official;}
   const t0=S.ts*1000,k=S.ticks.find(x=>x.src==='Chainlink'&&x.t>=t0&&x.t<t0+6000);
   if(k){S.startSrc='Chainlink tick';return k.p;}
@@ -234,12 +240,32 @@ function extra(start,A,p,dl){
   <div class="sm">Holds its call unless 4+ signals flip. Conditional signal, not a guarantee.</div>`;
   const cn=S.cn||[],lc=cn[cn.length-1],pv=cn.slice(-16,-1),av=pv.length?pv.reduce((a,x)=>a+x.v,0)/pv.length:0,pr=S.sd?S.sd/Math.sqrt(60):0;
   $('flip').innerHTML=[['Direction',A.drift>=0?'▲ Rising':'▼ Falling'],['Target gap',(dl/start*1e4).toFixed(1)+' bps'],['This minute',lc?((lc.c-lc.o)/lc.o*1e4).toFixed(1)+' bps':'—'],['Volatility',pr?(A.sd/S.price/pr).toFixed(2)+'×':'—'],['Volume',av&&lc?(lc.v/av).toFixed(2)+'×':'—'],['RSI 14',I?I.rsi.toFixed(1):'—'],['MACD hist',I?I.mh.toFixed(1):'—']].map(x=>`<div><span class="lbl">${x[0]}</span><b>${x[1]}</b></div>`).join('');
+  plan(w,sup,L.length,(A.raw+p)/2);
   drawCandles(start);
+}
+function lagPts(){const t=Date.now()-15000,a=S.ph.find(x=>x.t>=t),b=S.mh.find(x=>x.t>=t);
+  if(!a||!b||!S.pm)return null;return{dm:S.pS-a.p,dp:S.pm.up-b.p};}
+function plan(w,sup,n,fU){
+  const sh=+$('psh').value||5,tp=+$('ptp').value||10,me=+$('pme').value||5,left=S.ts+WIN-Date.now()/1000;
+  const up=w=='UP',ask=S.pm?S.pm[up?'up':'dn']:null,fair=up?fU:100-fU;
+  if(ask==null){$('plan').textContent='Waiting for Polymarket price…';return;}
+  const edge=fair-ask,why=[];
+  if(edge<me)why.push('edge under '+me+'¢');if(sup<4)why.push('fewer than 4 signals agree');if(left<30)why.push('under 30s left');if(ask>85)why.push('price too high to pay');
+  const ok=!why.length,cl=up?'up':'dn',maxBuy=Math.floor(fair-me),sell=Math.min(99,Math.ceil(ask+tp)),cost=sh*ask/100;
+  const lg=lagPts();let lt='';
+  if(lg){const d=lg.dm-lg.dp;lt=`<div class="sm">Last 15s: model ${lg.dm>=0?'+':''}${lg.dm.toFixed(1)} pts, Polymarket Up ${lg.dp>=0?'+':''}${lg.dp.toFixed(1)} pts${Math.abs(d)>=5?` · <b class="${d>0?'up':'dn'}">Polymarket lagging ${d>0?'UP':'DOWN'} by ${Math.abs(d).toFixed(0)} pts</b>`:''}</div>`;}
+  $('plan').innerHTML=`<div class="verdict" style="margin:0"><span class="${ok?cl:''}">${ok?'BUY '+w:'NO TRADE'}</span></div>
+  <div class="sm">${ok?'':'Why not: '+why.join(', ')+'. '}${w} ask ${ask.toFixed(0)}¢ · model fair value ${fair.toFixed(0)}¢ · edge ${edge>=0?'+':''}${edge.toFixed(1)}¢</div>
+  <div class="sm">Only buy ${w} at ${maxBuy}¢ or less (above that there is no edge left).</div>
+  <div class="sm">Example: ${sh} shares at ${ask.toFixed(0)}¢ costs $${cost.toFixed(2)}. Sell at ${sell}¢ → profit about $${(sh*(sell-ask)/100).toFixed(2)}. If it ends wrong you lose about $${cost.toFixed(2)}. Stop idea: ${Math.max(1,Math.floor(ask-tp))}¢.</div>${lt}
+  <div class="sm">Model estimate, not advice. Spread and fees apply, and a sell order may not fill.</div>`;
 }
 document.querySelectorAll('#mt button').forEach(b=>b.onclick=()=>{MODE=b.dataset.m;WIN=MODE=='5m'?300:900;S.ts=0;S.pm=null;S.tok=null;
   document.querySelectorAll('#mt button').forEach(x=>x.classList.toggle('on',x===b));$('mlab').textContent=MODE;});
 document.querySelectorAll('#obt button').forEach(b=>b.onclick=()=>{S.bs=b.dataset.s;
   document.querySelectorAll('#obt button').forEach(x=>x.classList.toggle('on',x===b));pollBook();});
+$('tset').onclick=()=>{const v=parseFloat($('tin').value.replace(/[$,\s]/g,''));if(v>1000)S.manual=v;};
+$('tauto').onclick=()=>{S.manual=null;$('tin').value='';};
 S.bs='up';setInterval(pollCandles,5000);setInterval(pollBook,3000);pollCandles();
 
 /* ---------- main loop ---------- */
