@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>BTC Signal Desk — Paper Mode</title>
+<style>
+:root{color-scheme:dark;--bg:#09111f;--panel:#111c2e;--panel2:#16243a;--line:#263650;--text:#edf3ff;--muted:#91a2bb;--green:#35d39a;--red:#ff6d7a;--blue:#78aaff;--amber:#ffc66d;--shadow:0 12px 32px #0003}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1000px 500px at 50% -180px,#1b355a 0,transparent 65%),var(--bg);color:var(--text);font:14px/1.35 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}.app{max-width:1120px;margin:auto;padding:12px 14px 24px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.brand{display:flex;align-items:center;gap:10px}.logo{width:36px;height:36px;border-radius:11px;background:linear-gradient(135deg,#5c9bff,#6d72ff);display:grid;place-items:center;font-weight:900}.brand h1{font-size:16px;margin:0;letter-spacing:.02em}.sub{color:var(--muted);font-size:11px}.status{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:30px;padding:6px 10px;color:var(--muted);font-size:11px}.dot{width:7px;height:7px;border-radius:50%;background:var(--amber)}.dot.live{background:var(--green);box-shadow:0 0 10px #35d39a88}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.tabs,.timebuttons{display:flex;gap:5px;background:#0c1728;border:1px solid var(--line);padding:4px;border-radius:11px}.tabs button,.timebuttons button{border:0;background:transparent;color:var(--muted);padding:7px 11px;border-radius:8px;font-size:12px}.tabs button.active,.timebuttons button.active{background:#243a5b;color:#fff}
+.grid{display:grid;grid-template-columns:1.2fr .9fr .9fr;gap:10px}.card{background:linear-gradient(160deg,#142238,#101a2b);border:1px solid var(--line);border-radius:15px;padding:13px;box-shadow:var(--shadow);min-width:0}.card h2{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 9px}.price{font-size:clamp(25px,5vw,34px);font-weight:800;letter-spacing:-.04em}.change{font-size:12px;margin-top:2px}.muted{color:var(--muted)}.green{color:var(--green)}.red{color:var(--red)}.blue{color:var(--blue)}.amber{color:var(--amber)}
+.metricrow{display:flex;justify-content:space-between;align-items:center;gap:8px}.timer{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}.progress{height:5px;border-radius:9px;background:#263650;overflow:hidden;margin-top:8px}.progress i{display:block;height:100%;background:linear-gradient(90deg,#70a7ff,#47d9bd);width:0}
+.bigSignal{display:flex;align-items:center;justify-content:space-between;gap:8px}.signal{font-size:26px;font-weight:900;letter-spacing:-.04em}.pill{font-size:10px;border:1px solid var(--line);border-radius:20px;padding:4px 8px;color:var(--muted);white-space:nowrap}.callout{margin-top:9px;padding:9px 10px;border-radius:10px;background:#0c1728;color:#c7d6eb;font-size:12px;min-height:49px}.callout strong{color:#fff}.twocol{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.mini{background:#0c1728;border:1px solid #22334d;border-radius:10px;padding:9px;min-width:0}.mini label{display:block;color:var(--muted);font-size:10px;margin-bottom:4px}.mini b{font-size:16px;font-variant-numeric:tabular-nums}
+.wide{grid-column:span 2}.full{grid-column:1/-1}.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.level{background:#0c1728;border:1px solid #22334d;border-radius:10px;padding:9px}.level label{font-size:10px;color:var(--muted);display:block;margin-bottom:4px}.level b{font-size:15px}
+.barlist{display:grid;gap:8px}.baritem{display:grid;grid-template-columns:65px 1fr 42px;gap:8px;align-items:center;font-size:11px}.track{height:6px;background:#263650;border-radius:8px;overflow:hidden}.track i{height:100%;display:block;background:var(--blue);width:50%}
+.table{width:100%;border-collapse:collapse;font-size:12px}.table td{padding:7px 2px;border-bottom:1px solid #25354d}.table td:last-child{text-align:right;font-weight:650}.hidden{display:none!important}
+.notice{font-size:10px;color:var(--muted);line-height:1.45;margin-top:10px}.footer{display:flex;justify-content:space-between;gap:8px;margin-top:10px;color:var(--muted);font-size:10px}
+@media(max-width:720px){.app{padding:9px 9px 18px}.grid{grid-template-columns:1fr 1fr;gap:8px}.card{padding:11px;border-radius:13px}.wide{grid-column:span 2}.full{grid-column:1/-1}.price{font-size:27px}.signal{font-size:23px}.top{margin-bottom:8px}.toolbar{margin-bottom:8px}.desktopOnly{display:none}}
+@media(max-width:390px){.app{padding:7px}.grid{gap:6px}.card{padding:9px}.timer{font-size:23px}.tabs button,.timebuttons button{padding:6px 8px}.levels{gap:5px}.level{padding:7px}.level b{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand"><div class="logo">₿</div><div><h1>BTC SIGNAL DESK</h1><div class="sub">Live market monitor · paper mode only</div></div></div>
+    <div class="status"><i id="dot" class="dot"></i><span id="connection">Connecting…</span></div>
+  </header>
+  <div class="toolbar">
+    <div class="timebuttons"><button id="b5" class="active">5 MIN</button><button id="b15">15 MIN</button></div>
+    <div class="tabs"><button class="active" data-tab="overview">Overview</button><button data-tab="details">Indicators</button><button data-tab="history">History</button></div>
+  </div>
+
+  <section id="overview" class="grid">
+    <article class="card">
+      <h2>Bitcoin · Coinbase</h2><div id="btc" class="price">—</div><div id="btcChange" class="change muted">Waiting for price feed</div>
+      <div class="metricrow" style="margin-top:13px"><span class="muted">Window target</span><b id="target">—</b></div>
+      <div class="metricrow" style="margin-top:5px"><span class="muted">Distance</span><b id="distance">—</b></div>
+    </article>
+    <article class="card">
+      <h2>Time remaining</h2><div id="timer" class="timer">--:--</div><div class="progress"><i id="progress"></i></div>
+      <div id="windowText" class="sub" style="margin-top:8px">Market window loading</div>
+    </article>
+    <article class="card">
+      <h2>Model assessment</h2>
+      <div class="bigSignal"><div id="direction" class="signal">WAIT</div><span id="quality" class="pill">ANALYZING</span></div>
+      <div id="reason" class="callout">Collecting live candles and order-book data.</div>
+      <div class="twocol"><div class="mini"><label>Model probability</label><b id="prob">—</b></div><div class="mini"><label>Signal agreement</label><b id="agree">—</b></div></div>
+    </article>
+    <article class="card wide">
+      <h2>Paper-trade plan · simulated only</h2>
+      <div class="levels">
+        <div class="level"><label>Simulated entry</label><b id="entry">—</b></div>
+        <div class="level"><label>Exit / take-profit level</label><b id="take">—</b></div>
+        <div class="level"><label>Risk / stop level</label><b id="stop">—</b></div>
+      </div>
+      <div class="twocol">
+        <div class="mini"><label>Estimated result at target</label><b id="profit" class="green">—</b></div>
+        <div class="mini"><label>Estimated result at stop</label><b id="loss" class="red">—</b></div>
+      </div>
+      <div class="callout" id="paperAction">No simulated position. The dashboard will explain when its paper model changes state.</div>
+      <div class="notice">Paper calculations only. No order is placed and no real-money buy/sell instruction is provided. Simulated fees are set to 0%; actual platform costs may differ.</div>
+    </article>
+    <article class="card">
+      <h2>Market prices · reference</h2>
+      <div class="metricrow"><span class="muted">UP ask</span><b id="upAsk">—</b></div>
+      <div class="metricrow" style="margin-top:8px"><span class="muted">DOWN ask</span><b id="downAsk">—</b></div>
+      <div class="metricrow" style="margin-top:8px"><span class="muted">Book source</span><b id="bookSource">—</b></div>
+    </article>
+    <article class="card">
+      <h2>Session statistics</h2>
+      <div class="metricrow"><span class="muted">Paper signals</span><b id="count">0</b></div>
+      <div class="metricrow" style="margin-top:8px"><span class="muted">Closed simulations</span><b id="closed">0</b></div>
+      <div class="metricrow" style="margin-top:8px"><span class="muted">Simulated P/L</span><b id="pnl">$0.00</b></div>
+    </article>
+  </section>
+
+  <section id="details" class="grid hidden">
+    <article class="card">
+      <h2>Technical indicators</h2><table class="table">
+        <tr><td>RSI (14)</td><td id="rsi">—</td></tr><tr><td>MACD histogram</td><td id="macd">—</td></tr><tr><td>EMA 5 / 15</td><td id="ema">—</td></tr><tr><td>Momentum 1m / 3m / 5m</td><td id="momentum">—</td></tr><tr><td>Volatility estimate</td><td id="volatility">—</td></tr><tr><td>Order-book imbalance</td><td id="imbalance">—</td></tr>
+      </table>
+    </article>
+    <article class="card">
+      <h2>Signal components</h2><div id="components" class="barlist"></div>
+      <div class="notice">Components are confirmations, not independent guarantees. A confidence score is a model output, not a measured chance of success until validated against historical outcomes.</div>
+    </article>
+    <article class="card full">
+      <h2>How the model is behaving</h2><div id="explain" class="callout">Waiting for enough data.</div>
+      <div class="notice">The probability model uses recent realized volatility and distance from the current window's reference price. It is an approximation and can be wrong, especially during sudden moves or low-liquidity periods.</div>
+    </article>
+  </section>
+
+  <section id="history" class="grid hidden">
+    <article class="card full">
+      <div class="metricrow"><h2 style="margin:0">Paper history</h2><button id="clearHistory" class="pill" style="background:#17263c">Clear history</button></div>
+      <div id="historyRows" class="callout" style="margin-top:10px">No paper history yet.</div>
+    </article>
+  </section>
+  <div class="footer"><span>Data: Coinbase + public Polymarket market book</span><span id="updated">Updated —</span></div>
+</div>
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const API='https://api.exchange.coinbase.com';
+let timeframe=300, candles=[], price=null, imbalance=0, odds={up:null,down:null}, bookLabel='Unavailable';
+let windowStart=0, target=null, lastUpdate=0, errors=0;
+const FEE=0; // paper simulation assumption only
+const STORE='btcSignalDeskPaperV2';
+let history=JSON.parse(localStorage.getItem(STORE)||'[]');
+let paperPosition=null, latest=null, lastWindowLogged=0;
+const save=()=>{try{localStorage.setItem(STORE,JSON.stringify(history.slice(-100)))}catch(e){}};
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const fmt=(x,d=2)=>x==null||!Number.isFinite(x)?'—':x.toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+const money=x=>(x<0?'−':'')+'$'+Math.abs(x).toFixed(2);
+async function getJSON(url){const r=await fetch(url,{cache:'no-store'});if(!r.ok)throw Error('HTTP '+r.status);return r.json()}
+function normalCDF(x){const a=Math.abs(x),t=1/(1+.2316419*a),p=.3989423*Math.exp(-x*x/2)*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>=0?1-p:p}
+function ema(a,n){if(!a.length)return[];const k=2/(n+1);let e=a[0];return a.map(v=>e=v*k+e*(1-k))}
+function calcRSI(a,n=14){if(a.length<n+1)return 50;let g=0,l=0;for(let i=a.length-n;i<a.length;i++){let d=a[i]-a[i-1];if(d>0)g+=d;else l-=d}return l===0?100:100-100/(1+g/l)}
+function currentWindow(){const now=Math.floor(Date.now()/1000),ws=Math.floor(now/timeframe)*timeframe;return{ws,left:ws+timeframe-now}}
+async function loadPrice(){const d=await getJSON(API+'/products/BTC-USD/ticker');price=Number(d.price);if(!Number.isFinite(price))throw Error('Bad BTC price')}
+async function loadCandles(){const d=await getJSON(API+'/products/BTC-USD/candles?granularity=60');candles=d.sort((a,b)=>a[0]-b[0]).slice(-100)}
+async function loadBook(){try{const b=await getJSON(API+'/products/BTC-USD/book?level=2');const mid=(Number(b.bids[0][0])+Number(b.asks[0][0]))/2,band=mid*.001;let bid=0,ask=0;b.bids.forEach(r=>{if(Number(r[0])>=mid-band)bid+=Number(r[1])});b.asks.forEach(r=>{if(Number(r[0])<=mid+band)ask+=Number(r[1])});imbalance=bid+ask?(bid-ask)/(bid+ask):0;bookLabel='Coinbase'}catch(e){imbalance=0;bookLabel='Unavailable'}}
+async function loadPoly(){try{const ws=currentWindow().ws,mins=timeframe/60;const ev=await getJSON(`https://gamma-api.polymarket.com/events?slug=btc-updown-${mins}m-${ws}`);const m=ev?.[0]?.markets?.[0];if(!m)throw Error('No market');const ids=JSON.parse(m.clobTokenIds),outs=JSON.parse(m.outcomes),upIndex=outs.findIndex(x=>/up/i.test(x));if(upIndex<0)throw Error('No UP token');
+ const book=async id=>{const x=await getJSON('https://clob.polymarket.com/book?token_id='+encodeURIComponent(id));const asks=(x.asks||[]).map(z=>+z.price).filter(Number.isFinite),bids=(x.bids||[]).map(z=>+z.price).filter(Number.isFinite);return{ask:asks.length?Math.min(...asks):null,bid:bids.length?Math.max(...bids):null}};
+ const [u,d]=await Promise.all([book(ids[upIndex]),book(ids[1-upIndex])]);odds={up:u.ask,down:d.ask,upBid:u.bid,downBid:d.bid};bookLabel='Polymarket + Coinbase';
+ }catch(e){odds={up:null,down:null,upBid:null,downBid:null};bookLabel='Coinbase only'}}
+function resetWindow(){const w=currentWindow();if(w.ws!==windowStart){windowStart=w.ws;const c=candles.find(x=>x[0]===windowStart);target=c?Number(c[3]):price;paperPosition=null}}
+function analyze(){if(price==null||candles.length<30)return null;resetWindow();const w=currentWindow(),closed=candles.slice(0,-1),closes=closed.map(c=>Number(c[4])).filter(Number.isFinite);if(closes.length<28)return null;const series=closes.concat(price),rets=[];for(let i=1;i<series.length;i++)rets.push(Math.log(series[i]/series[i-1]));const recent=rets.slice(-30),sd=Math.sqrt(recent.reduce((s,x)=>s+x*x,0)/Math.max(1,recent.length));let variance=0;rets.slice(-60).forEach(r=>variance=.94*variance+.06*r*r);const sigma=Math.max(Math.sqrt(variance),sd*.7,.00005)*1.15;const secs=Math.max(1,w.left),z=Math.log(price/target)/(sigma*Math.sqrt(secs/60));const pUp=clamp(normalCDF(z),.02,.98);
+ const e5=ema(series,5).at(-1),e15=ema(series,15).at(-1),e12=ema(series,12),e26=ema(series,26),macd=e12.map((v,i)=>v-e26[i]),signal=ema(macd,9),hist=macd.at(-1)-signal.at(-1),rsi=calcRSI(series);
+ const signs={Distance:Math.abs(z)>.35?Math.sign(price-target):0,Model:pUp>.56?1:pUp<.44?-1:0,Trend:e5>e15&&price>e5?1:e5<e15&&price<e5?-1:0,RSI:rsi>53?1:rsi<47?-1:0,MACD:Math.sign(hist),Book:imbalance>.12?1:imbalance<-.12?-1:0};
+ const direction=pUp>=.5?'UP':'DOWN',dir=direction==='UP'?1:-1,agree=Object.values(signs).filter(x=>x===dir).length;
+ const ask=direction==='UP'?odds.up:odds.down,bid=direction==='UP'?odds.upBid:odds.downBid;
+ const sideProb=direction==='UP'?pUp:1-pUp,edge=ask==null?null:sideProb-ask*(1+FEE);
+ const confirmations=agree>=4,edgeOK=edge!=null&&edge>=.025,windowOK=w.left>=25&&w.left<=timeframe-20;
+ const qualified=confirmations&&edgeOK&&windowOK&&Math.abs(z)<4.5;
+ const momentum=[1,3,5].map(n=>price-Number(candles.at(-1-n)?.[4]||price));
+ return{...w,z,pUp,direction,sideProb,agree,signs,ask,bid,edge,qualified,e5,e15,rsi,hist,sigma,imbalance,momentum,series};
+}
+function makePaperPlan(a){if(!a)return null;const direction=a.direction;const ask=a.ask;const entry=ask;const volPct=clamp(a.sigma*Math.sqrt(5)*100,.15,2.5);const targetMove=clamp(volPct*1.15,0.25,2.2)/100;const stopMove=clamp(volPct*.75,.2,1.4)/100;return{direction,entry,take:entry==null?null:clamp(entry+targetMove,.01,.99),stop:entry==null?null:clamp(entry-stopMove,.01,.99),targetMove,stopMove}}
+function updatePaper(a){if(!a)return;
+ if(!paperPosition&&a.qualified&&a.ask!=null&&a.bid!=null){const p=makePaperPlan(a);paperPosition={windowStart,side:p.direction,entry:p.entry,take:p.take,stop:p.stop,opened:Date.now(),stake:10};history.unshift({time:new Date().toISOString(),event:'PAPER OPEN',side:p.direction,price:p.entry,result:null});history=history.slice(0,100);save()}
+ if(paperPosition){const bid=paperPosition.side==='UP'?odds.upBid:odds.downBid;let reason=null;if(bid!=null&&bid>=paperPosition.take)reason='Simulated target reached';else if(bid!=null&&bid<=paperPosition.stop)reason='Simulated risk level reached';else if(a.left<=2)reason='Window ended';if(reason&&bid!=null){const shares=paperPosition.stake/paperPosition.entry,pnl=shares*(bid-paperPosition.entry);history.unshift({time:new Date().toISOString(),event:'PAPER CLOSE',side:paperPosition.side,price:bid,result:pnl,reason});history=history.slice(0,100);paperPosition=null;save()}}
+}
+function render(a){const w=currentWindow();$('connection').textContent=errors===0?'LIVE DATA':'DATA ISSUE';$('dot').className='dot '+(errors===0?'live':'');$('updated').textContent='Updated '+new Date().toLocaleTimeString();
+ $('btc').textContent=price==null?'—':'$'+fmt(price);$('timer').textContent=String(Math.floor(w.left/60)).padStart(2,'0')+':'+String(w.left%60).padStart(2,'0');$('progress').style.width=(100-w.left/timeframe*100)+'%';$('windowText').textContent=new Date(w.ws*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' window';
+ if(!a){$('reason').textContent='Waiting for enough live candle data.';return}
+ const diff=price-target;$('target').textContent='$'+fmt(target);$('distance').textContent=(diff>=0?'+':'−')+'$'+fmt(Math.abs(diff))+' ('+(diff/target*100).toFixed(3)+'%)';$('btcChange').textContent=(diff>=0?'Above':'Below')+' window reference';$('btcChange').className='change '+(diff>=0?'green':'red');
+ $('direction').textContent=a.direction;$('direction').className='signal '+(a.direction==='UP'?'green':'red');$('quality').textContent=a.qualified?'PAPER SETUP':'WAIT / NO SETUP';$('quality').style.color=a.qualified?'var(--green)':'var(--muted)';
+ $('prob').textContent=(a.sideProb*100).toFixed(1)+'%';$('agree').textContent=a.agree+'/6';$('reason').innerHTML=a.qualified?'<strong>Paper model setup detected.</strong> Tracking a hypothetical entry and exit; no order will be sent.':`<strong>Waiting.</strong> ${!a.ask?'Market ask unavailable.':!a.bid?'Market bid unavailable.':!a.edgeOK?'Estimated edge is below the test threshold.':!a.confirmations?'Not enough indicator agreement.':!a.windowOK?'Outside the model timing window.':'Model conditions not met.'}`;
+ $('upAsk').textContent=odds.up==null?'—':(odds.up*100).toFixed(1)+'¢';$('downAsk').textContent=odds.down==null?'—':(odds.down*100).toFixed(1)+'¢';$('bookSource').textContent=bookLabel;
+ const plan=makePaperPlan(a);$('entry').textContent=plan?.entry==null?'—':(plan.entry*100).toFixed(1)+'¢';$('take').textContent=plan?.take==null?'—':(plan.take*100).toFixed(1)+'¢';$('stop').textContent=plan?.stop==null?'—':(plan.stop*100).toFixed(1)+'¢';
+ const stake=10,sh=plan?.entry?stake/plan.entry:0;$('profit').textContent=plan?.take==null?'—':money(sh*(plan.take-plan.entry));$('loss').textContent=plan?.stop==null?'—':money(sh*(plan.stop-plan.entry));
+ if(paperPosition){const bid=paperPosition.side==='UP'?odds.upBid:odds.downBid;const pnl=bid==null?null:(stake/paperPosition.entry)*(bid-paperPosition.entry);$('paperAction').innerHTML=`<strong>SIMULATED POSITION: ${paperPosition.side}</strong> · Entry ${(paperPosition.entry*100).toFixed(1)}¢ · Current bid ${bid==null?'unavailable':(bid*100).toFixed(1)+'¢'} · Unrealized result ${pnl==null?'—':money(pnl)}. Monitoring simulated exit conditions.`}
+ else $('paperAction').textContent=a.qualified?'Paper setup detected; monitoring simulated position.':'No simulated position is open. The model will keep rechecking live data.';
+ $('rsi').textContent=a.rsi.toFixed(1);$('macd').textContent=(a.hist>=0?'+':'')+a.hist.toFixed(3);$('ema').textContent='$'+fmt(a.e5)+' / $'+fmt(a.e15);$('momentum').textContent=a.momentum.map(v=>(v>=0?'+':'−')+'$'+fmt(Math.abs(v),0)).join(' / ');$('volatility').textContent=(a.sigma*100).toFixed(3)+'% per √minute';$('imbalance').textContent=(a.imbalance*100).toFixed(1)+'%';
+ const labels=Object.entries(a.signs);$('components').innerHTML=labels.map(([k,v])=>{const ok=v===(a.direction==='UP'?1:-1);return `<div class="baritem"><span>${k}</span><div class="track"><i style="width:${v===0?12:100}%;background:${ok?'var(--green)':v===0?'var(--amber)':'var(--red)'}"></i></div><b class="${ok?'green':v===0?'amber':'red'}">${v===0?'NEUTRAL':ok?'AGREE':'OPPOSE'}</b></div>`}).join('');
+ $('explain').textContent=`The model estimates ${(a.pUp*100).toFixed(1)}% for UP and ${(100-a.pUp*100).toFixed(1)}% for DOWN. The selected side has ${(a.sideProb*100).toFixed(1)}% estimated probability. Its estimated price edge is ${a.edge==null?'unavailable':(a.edge*100).toFixed(2)+' percentage points after the 0% paper-fee assumption'}. These are model estimates, not validated forecasts.`;
+ updateStats();
+}
+function updateStats(){const closes=history.filter(x=>x.event==='PAPER CLOSE'&&Number.isFinite(x.result)),wins=closes.filter(x=>x.result>0).length,pnl=closes.reduce((s,x)=>s+x.result,0);$('count').textContent=history.filter(x=>x.event==='PAPER OPEN').length;$('closed').textContent=closes.length;$('pnl').textContent=money(pnl);$('pnl').className=pnl>=0?'green':'red';$('historyRows').innerHTML=history.length?'<table class="table">'+history.slice(0,20).map(x=>`<tr><td>${new Date(x.time).toLocaleTimeString()}</td><td>${x.event} ${x.side}</td><td>${x.price==null?'—':(x.price*100).toFixed(1)+'¢'}</td><td class="${x.result==null?'muted':x.result>=0?'green':'red'}">${x.result==null?'Open':money(x.result)}</td></tr>`).join('')+'</table><div class="notice">Closed paper simulations: '+closes.length+' · Positive results: '+wins+'. Past simulated outcomes do not predict future results.</div>':'No paper history yet.'}
+function setTab(name){document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));['overview','details','history'].forEach(id=>$(id).classList.toggle('hidden',id!==name))}
+document.querySelectorAll('.tabs button').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.tab)));
+$('b5').onclick=()=>switchTime(300);$('b15').onclick=()=>switchTime(900);
+function switchTime(t){timeframe=t;windowStart=0;paperPosition=null;$('b5').classList.toggle('active',t===300);$('b15').classList.toggle('active',t===900);refresh()}
+$('clearHistory').onclick=()=>{if(confirm('Clear saved paper history?')){history=[];save();updateStats()}};
+async function refresh(){try{await Promise.all([loadPrice(),loadCandles(),loadBook(),loadPoly()]);errors=0;resetWindow();latest=analyze();if(latest)updatePaper(latest);render(latest)}catch(e){errors++;$('connection').textContent='Feed reconnecting';$('dot').className='dot';render(latest)}}
+refresh();setInterval(async()=>{try{await loadPrice();errors=0;latest=analyze();if(latest)updatePaper(latest);render(latest)}catch(e){errors++;render(latest)}},2000);
+setInterval(async()=>{try{await Promise.all([loadCandles(),loadBook(),loadPoly()]);latest=analyze();if(latest)updatePaper(latest);render(latest)}catch(e){errors++;render(latest)}},12000);
+setInterval(()=>{if(latest)render(latest);else render(null)},1000);
+updateStats();
+})();
+</script>
+</body></html>
