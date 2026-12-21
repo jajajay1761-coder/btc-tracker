@@ -1,0 +1,109 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>LetUsBull Terminal</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eaf1fb;--card:#fff;--ink:#0b1833;--mute:#56688c;--line:#c6d6f0;--hi:#0077a8;--up:#008a59;--dn:#d01f56}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#040818;--card:#0b1430;--ink:#e6f0ff;--mute:#8ea2cc;--line:#1e3266;--hi:#35e0ff;--up:#2ef2a0;--dn:#ff4d7d}}
+*{box-sizing:border-box}body{margin:0;padding:max(14px,env(safe-area-inset-top)) 14px 30px;background:radial-gradient(circle at 50% -10%,color-mix(in srgb,var(--hi) 22%,transparent),transparent 55%) var(--bg);color:var(--ink);font:15px/1.45 'Chakra Petch',system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:980px;margin:auto;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;min-width:0}
+.w{grid-column:1/-1}h2{margin:0 0 8px;font-size:15px;color:var(--hi)}small,.m{color:var(--mute)}
+#price{font-size:clamp(38px,11vw,64px);font-weight:700;line-height:1.1}
+.ring{width:210px;height:210px;margin:6px auto;border-radius:50%;background:conic-gradient(var(--c,var(--hi)) var(--f,0deg),var(--line) 0);display:grid;place-items:center;filter:drop-shadow(0 0 12px color-mix(in srgb,var(--c,var(--hi)) 45%,transparent))}
+.ring div{width:188px;height:188px;border-radius:50%;background:var(--card);display:grid;place-content:center;text-align:center}
+.ring b{font-size:42px;color:var(--c,var(--ink));line-height:1.1}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g p{margin:0;border-top:1px solid var(--line);padding-top:6px}.g b{display:block;font-size:19px}
+.note{min-height:44px;text-align:center}.buy{font-weight:700;text-align:center;min-height:22px}
+canvas{width:100%;height:220px}button{font:inherit;background:none;color:var(--hi);border:1px solid var(--hi);border-radius:99px;padding:8px 16px}
+.chip{display:inline-block;padding:2px 8px;margin:2px;border-radius:6px;border:1px solid}
+table{width:100%;border-collapse:collapse}td{border-top:1px solid var(--line);padding:5px 0}td+td{text-align:right}
+</style></head><body><main>
+<section class="w"><small id="status">Connecting…</small><div id="price">—</div><button id="snd">Turn on sound and keep screen awake</button><canvas id="cv"></canvas><small>Dashed lines are each round’s price to beat. Older chart points come from Coinbase.</small></section>
+<section id="r5"></section><section id="r15"></section>
+<section><h2>Market pulse</h2><div class="g"><p>Buyers, last 60s<b id="flow">—</b></p><p>Typical 5-min move<b id="move">—</b></p><p>Last hour high<b id="hi">—</b></p><p>Last hour low<b id="lo">—</b></p></div></section>
+<section><h2>Automatic scoreboard (paper)</h2><p id="verdict"></p><p id="score"></p><div id="chips"></div></section>
+<section class="w"><h2>Evidence behind the 85% lock</h2><table><tr><td>5-minute calls, 18,468 tested</td><td>94.8% won</td></tr><tr><td>15-minute calls, 12,450 tested</td><td>92.2% won</td></tr><tr><td>RSI + MACD + EMA at round open (not used)</td><td>about 48% won</td></tr></table><p class="m">180 days of Bitstamp minute prices to Dec 21, 2026. Your live feed differs. Winning often is not the same as making money: likely outcomes cost more.</p></section>
+</main><script>
+const $=i=>document.getElementById(i),fmt=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const spot=new Map(),twap=new Map();let price=0,seen=0,vari=0,flow=[],log=load('lub_log',[]),audio;
+const R=[5,15].map(m=>({m,start:0,ask:{},el:$('r'+m)}));
+R.forEach(r=>r.el.innerHTML=`<h2>${r.m}-minute round</h2><div class="ring"><div><small class="t"></small><b></b><small class="q"></small></div></div><p class="note"></p><p class="buy"></p><div class="g"><p>Price to beat<b class="k">—</b></p><p>Now vs target<b class="d">—</b></p><p>Up price<b class="u">—</b></p><p>Down price<b class="n">—</b></p></div>`);
+function feed(url,sub,on,ping){let w,t;try{w=new WebSocket(url)}catch{return setTimeout(()=>feed(url,sub,on,ping),3000)}
+ w.onopen=()=>{w.send(JSON.stringify(sub));if(ping)t=setInterval(()=>w.send('PING'),5000)};
+ w.onmessage=e=>{try{on(JSON.parse(e.data))}catch{}};
+ w.onclose=()=>{clearInterval(t);setTimeout(()=>feed(url,sub,on,ping),2000)}}
+const f='{"symbol":"btc/usd"}';
+feed('wss://ws-live-data.polymarket.com',{action:'subscribe',subscriptions:[{topic:'crypto_prices_chainlink',type:'*',filters:f},{topic:'crypto_prices_twap_sixty',type:'*',filters:f}]},j=>{
+ const isT=j.topic.includes('twap');
+ for(const x of j.payload.data||[j.payload]){if(!x.value)continue;const s=Math.floor(x.timestamp/1000);(isT?twap:spot).set(s,+x.value);if(!isT){price=+x.value;seen=Date.now()}}},true);
+feed('wss://ws-feed.exchange.coinbase.com',{type:'subscribe',product_ids:['BTC-USD'],channels:['matches']},d=>{if(d.type==='match')flow.push([Date.now(),d.price*d.size,d.side==='sell'])});
+async function candles(){try{const a=await(await fetch('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=60')).json(),now=Date.now()/1000;
+ const c=a.filter(x=>x[0]+60<=now).sort((x,y)=>x[0]-y[0]).slice(-61);let s=0;
+ for(let i=1;i<c.length;i++)s+=Math.log(c[i][4]/c[i-1][4])**2;
+ vari=c.length>30?s/(c.length-1)/60:0;
+ c.forEach(x=>spot.has(x[0]+59)||spot.set(x[0]+59,x[4]));
+ $('hi').textContent=fmt(Math.max(...c.map(x=>x[2])));$('lo').textContent=fmt(Math.min(...c.map(x=>x[1])));
+ $('move').textContent='±'+fmt(Math.sqrt(vari*300)*c.at(-1)[4])}catch{vari=0}}
+async function getJSON(u){try{return await(await fetch(u)).json()}catch{return await(await fetch('https://api.allorigins.win/raw?url='+encodeURIComponent(u))).json()}}
+async function market(r){const start=r.start;try{
+ const e=(await getJSON(`https://gamma-api.polymarket.com/events?slug=btc-updown-${r.m}m-${start}`))[0],mk=e.markets[0],ids=JSON.parse(mk.clobTokenIds),o=JSON.parse(mk.outcomes);
+ if(r.start!==start)return;r.tok={UP:ids[o.indexOf('Up')],DOWN:ids[o.indexOf('Down')]};r.official=+e.eventMetadata?.priceToBeat||0}catch{}}
+async function odds(r){for(const s of ['UP','DOWN']){const id=r.tok?.[s];if(!id)continue;try{
+ const b=await(await fetch('https://clob.polymarket.com/book?token_id='+id)).json();
+ if(r.tok?.[s]===id&&b.asks.length)r.ask[s]={v:Math.min(...b.asks.map(a=>+a.price)),t:Date.now()}}catch{}}}
+const ask=(r,s)=>r.ask[s]&&Date.now()-r.ask[s].t<6000?r.ask[s].v:null;
+const cdf=z=>{const t=1/(1+.2316419*Math.abs(z)),p=.3989423*Math.exp(-z*z/2)*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-p:p};
+const probUp=(k,left)=>{const d=price-k,cut=Math.sign(d)*Math.max(Math.abs(d)-10,0);return cdf(Math.log(1+cut/k)/Math.sqrt(vari*Math.max(left-40,5)))};
+const maxPay=q=>{const t=q-.05;let a=t;for(let i=0;i<3;i++)a=t-.07*a*(1-a);return a};
+function beep(){if(!audio)return;const o=audio.createOscillator();o.connect(audio.destination);o.frequency.value=880;o.start();o.stop(audio.currentTime+.25)}
+$('snd').onclick=()=>{audio=new AudioContext();beep();navigator.wakeLock?.request('screen').catch(()=>{});$('snd').textContent='Sound on'};
+function round(r,s,live){
+ const len=r.m*60,start=s-s%len;
+ if(start!==r.start)Object.assign(r,{start,tok:null,ask:{},official:0,k:0,try:0});
+ if(!r.tok&&s>=r.try){r.try=s+5;market(r)}
+ const stored=load('lub_k'+r.m,{}),k=r.official||twap.get(start)||(stored.s===start?stored.k:0);
+ if(k&&stored.s!==start)save('lub_k'+r.m,{s:start,k});
+ const el=s-start,min=Math.floor(el/60),left=len-el,id=r.m+'-'+start,p=k&&vari&&live?probUp(k,left):null;
+ let rec=log.find(x=>x.id===id);
+ if(!rec&&p!==null&&min>=1&&min<=r.m-2&&min!==r.k&&el%60<4){r.k=min;const q=Math.max(p,1-p);
+  if(q>=.85){const side=p>.5?'UP':'DOWN',a=ask(r,side);rec={id,end:start+len,side,k,q,cost:a?a+.07*a*(1-a):null,won:null};log.push(rec);log=log.slice(-500);save('lub_log',log);beep()}}
+ const $$=c=>r.el.querySelector(c),pct=x=>Math.round(x*100)+'%';
+ let call='WAIT',note,buy='',col='var(--hi)';
+ if(rec){call=rec.side;col=`var(--${call==='UP'?'up':'dn'})`;note=`Locked at ${pct(rec.q)}. It can still lose.`;
+  if(p!==null){const q=call==='UP'?p:1-p,a=ask(r,call),m=maxPay(q);
+   if(q<.5)note='This call is now losing. Do not add money.';
+   buy=a===null?'No live price, so do not buy.':q-a>.12?'Do not buy: the market strongly disagrees.':a<=m?`Price passes: ${Math.round(a*100)}¢ (limit ${Math.floor(m*100)}¢)`:`Do not buy: ${Math.round(a*100)}¢ is too expensive.`}}
+ else if(!live||!vari){call='OFFLINE';note='Feed is not live. No calls.'}
+ else if(!k){call='NEXT';note='Opened mid-round. Waiting for a fresh price to beat.'}
+ else if(el>=(r.m-2)*60+4){call='SKIP';note='Never reached 85% at a check. No call this round.'}
+ else note=`Leaning ${p>.5?'UP':'DOWN'} ${pct(Math.max(p,1-p))}. Next check in ${60-el%60}s.`;
+ $$('.ring').style.setProperty('--f',el/len*360+'deg');$$('.ring').style.setProperty('--c',col);
+ $$('.t').textContent=`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')} left`;$$('.ring b').textContent=call;
+ $$('.q').textContent=rec?'whole-round call':'';$$('.note').textContent=note;$$('.buy').textContent=buy;
+ $$('.k').textContent=k?fmt(k):'—';$$('.d').textContent=k&&price?(price>=k?'+':'−')+fmt(Math.abs(price-k)):'—';
+ for(const [c,side] of [['.u','UP'],['.n','DOWN']]){const a=ask(r,side);$$(c).textContent=a===null?'—':Math.round(a*100)+'¢'}
+}
+function board(s){
+ for(const x of log)if(x.won===null){const end=twap.get(x.end);if(end){x.won=end>=x.k===(x.side==='UP');save('lub_log',log)}else if(s-x.end>1200){x.won='void';save('lub_log',log)}}
+ const done=log.filter(x=>typeof x.won==='boolean'),pr=done.filter(x=>x.cost),pl=pr.reduce((a,x)=>a+(x.won?1:0)-x.cost,0);
+ $('verdict').textContent=pr.length<100?`Unproven: ${pr.length} of 100 priced calls. Do not bet on it yet.`:pl<=0?'Losing money. Do not follow these calls.':'Ahead so far. Still no guarantee.';
+ $('score').textContent=`${done.filter(x=>x.won).length} won of ${done.length}. If you bought 1 share of every call when it locked: ${pl<0?'−':'+'}$${Math.abs(pl).toFixed(2)}`;
+ $('chips').innerHTML=done.slice(-20).map(x=>`<span class="chip" style="color:var(--${x.won?'up':'dn'})">${x.side} ${x.won?'won':'lost'}</span>`).join('')}
+function chart(s){
+ const c=$('cv'),g=c.getContext('2d'),d=devicePixelRatio||1,w=c.clientWidth,h=220;c.width=w*d;c.height=h*d;g.scale(d,d);
+ const pts=[...spot].filter(x=>x[0]>s-900).sort((a,b)=>a[0]-b[0]);if(pts.length<2)return;
+ const ks=R.map(r=>[r.m,r.official||twap.get(r.start)||0]).filter(x=>x[1]),ys=pts.map(x=>x[1]).concat(ks.map(x=>x[1])),lo=Math.min(...ys),sp=Math.max(...ys)-lo||1;
+ const X=t=>(t-s+900)/900*w,Y=v=>h-16-(v-lo)/sp*(h-32),css=getComputedStyle(document.body),hi=css.getPropertyValue('--hi');
+ g.beginPath();pts.forEach((p,i)=>g[i?'lineTo':'moveTo'](X(p[0]),Y(p[1])));g.strokeStyle=hi;g.lineWidth=2;g.shadowColor=hi;g.shadowBlur=10;g.stroke();g.shadowBlur=0;
+ g.setLineDash([5,5]);g.lineWidth=1;g.strokeStyle=g.fillStyle=css.color;g.font='12px sans-serif';
+ ks.forEach(([m,v],i)=>{g.beginPath();g.moveTo(0,Y(v));g.lineTo(w,Y(v));g.stroke();g.fillText(m+'m target',4+i*90,Y(v)-4)})}
+function tick(){
+ const now=Date.now(),s=Math.floor(now/1000),live=now-seen<5000;
+ $('status').textContent=live?'Live: Chainlink price via polymarket.com':'Price feed offline. No calls until it returns.';
+ if(price)$('price').textContent=fmt(price);
+ R.forEach(r=>round(r,s,live));board(s);chart(s);
+ flow=flow.filter(x=>now-x[0]<60000);const tot=flow.reduce((a,x)=>a+x[1],0);
+ $('flow').textContent=tot<50000?'too thin':Math.round(flow.reduce((a,x)=>a+(x[2]?x[1]:0),0)/tot*100)+'%';
+ for(const m of [spot,twap])for(const t of m.keys())if(t<s-1800)m.delete(t)}
+candles();setInterval(candles,20000);setInterval(tick,1000);setInterval(()=>R.forEach(odds),2000);
+</script></body></html>
