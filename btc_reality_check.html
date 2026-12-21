@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BTC Reality Check</title>
+<style>
+:root{--bg:#eef1f6;--card:#fff;--ink:#17233a;--mute:#5d6b82;--up:#087a55;--dn:#b8322f;--line:#d5dbe6}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0f1726;--card:#18233a;--ink:#e8edf7;--mute:#9aa8c2;--up:#4cd6a0;--dn:#ff7b73;--line:#2b3a58}}
+*{box-sizing:border-box}
+body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:820px;margin:auto;display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+.wide{grid-column:1/-1}
+h1{margin:0;font-size:44px}
+h2{margin:0;font-size:15px;color:var(--mute)}
+.call{font-size:40px;font-weight:800}
+input{width:100%;padding:8px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;font:inherit}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;align-items:end}
+label{font-size:12px;color:var(--mute)}
+canvas{width:100%;height:180px}
+.bar{height:10px;background:var(--dn);border-radius:5px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--up)}
+</style>
+</head>
+<body>
+<main>
+<section class="wide"><h2 id="status">Connecting to Coinbase…</h2><h1 id="price">—</h1><canvas id="c"></canvas></section>
+<section id="m5"></section><section id="m15"></section>
+<section><h2>Trades, last 15 seconds</h2><p id="flow">—</p><div class="bar"><i id="fb"></i></div></section>
+<section><h2>Last hour range</h2><p id="zone">—</p><label>Taker fee rate (check your order screen)<input id="fee" type="number" step="0.01" value="0.07"></label></section>
+<section class="wide"><h2>Paper record (no real money, clears on refresh)</h2><p id="rec">No finished signals yet.</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const usd=n=>'$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const hist=new Map(),opens=new Map(),candles=new Map(),done=[];
+let price=0,last=0,trades=[];
+const M=[5,15].map(m=>({m,id:'m'+m,start:0,sig:null,q:{}}));
+for(const k of M){
+  $(k.id).innerHTML=`<h2>${k.m}-minute window, <span class="t"></span> left</h2><div class="call">WAIT</div><p class="why"></p><p class="info"></p><div class="row"><label>Up ask ¢<input class="u" type="number"></label><label>Down ask ¢<input class="d" type="number"></label><label>Price to beat<input class="s" type="number" placeholder="auto"></label></div>`;
+  for(const c of ['u','d']) $(k.id).querySelector('.'+c).oninput=()=>k.q[c]=Date.now();
+}
+async function load(){
+  try{
+    const r=await fetch('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=60');
+    for(const [t,lo,hi,o,c] of await r.json()){
+      candles.set(t,{lo,hi,c}); opens.set(t,o);
+      if(t+59<Date.now()/1000&&!hist.has(t+59))hist.set(t+59,c);
+    }
+  }catch(e){console.error(e)}
+}
+function connect(){
+  const ws=new WebSocket('wss://ws-feed.exchange.coinbase.com');
+  ws.onopen=()=>ws.send(JSON.stringify({type:'subscribe',product_ids:['BTC-USD'],channels:['matches']}));
+  ws.onmessage=e=>{
+    const d=JSON.parse(e.data); if(d.type!=='match')return;
+    price=+d.price; last=Date.now();
+    const s=Math.floor(last/1000),min=s-s%60;
+    hist.set(s,price); if(!opens.has(min))opens.set(min,price);
+    trades.push([last,d.size*price,d.side==='sell']);
+  };
+  ws.onclose=()=>setTimeout(connect,2000);
+}
+const recent=()=>[...candles].sort((a,b)=>a[0]-b[0]).slice(-61).map(x=>x[1]);
+function variancePerSecond(){
+  const c=recent(); let s=0;
+  for(let i=1;i<c.length;i++)s+=Math.log(c[i].c/c[i-1].c)**2;
+  return c.length>30?s/(c.length-1)/60:0;
+}
+const cdf=z=>{const t=1/(1+.2316419*Math.abs(z)),p=.3989423*Math.exp(-z*z/2)*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return z>0?1-p:p};
+function average(a,b){let s=0,n=0;for(let i=a;i<b;i++)if(hist.has(i)){s+=hist.get(i);n++}return n>=20?s/n:0}
+function score(){
+  const w=done.filter(d=>d.won).length,pl=done.reduce((x,d)=>x+d.pl,0);
+  $('rec').textContent=`${done.length} signals, ${w} won. Result at 1 share each: ${pl>=0?'+':'−'}$${Math.abs(pl).toFixed(2)}`;
+}
+function tick(){
+  const now=Date.now(),s=Math.floor(now/1000),live=now-last<5000,v=variancePerSecond();
+  $('status').textContent=live?'Live BTC-USD from Coinbase':'No live feed. Signals paused.';
+  if(price)$('price').textContent=usd(price);
+  for(const k of M){
+    const len=k.m*60,start=s-s%len,q=c=>$(k.id).querySelector('.'+c);
+    if(start!==k.start){
+      const end=k.sig&&average(k.start+len-60,k.start+len);
+      if(end){const won=(end>=k.sig.strike)===(k.sig.side==='UP');done.push({won,pl:(won?1:0)-k.sig.cost});score()}
+      k.start=start;k.sig=null;k.q={};q('u').value=q('d').value=q('s').value='';
+    }
+    const left=start+len-s,strike=+q('s').value||opens.get(start);
+    q('t').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+    let call='WAIT',why='Waiting for data.';
+    if(live&&strike&&v){
+      const p=cdf(Math.log(price/strike)/Math.sqrt(v*Math.max(left-40,5)));
+      q('info').textContent=`Price to beat ${usd(strike)}. Now ${price>=strike?'+':'−'}${usd(Math.abs(price-strike))}. Rough odds: Up ${Math.round(p*100)}%, Down ${100-Math.round(p*100)}%.`;
+      why='Type fresh ask prices to compare (they expire in 20 seconds).';
+      if(left<60)why='Final minute: settlement is being averaged. No new trades.';
+      else for(const [side,c,fair] of [['UP','u',p],['DOWN','d',1-p]]){
+        const a=q(c).value/100;
+        if(!(a>0&&a<1)||now-k.q[c]>20000)continue;
+        const cost=a+$('fee').value*a*(1-a),edge=fair-cost;
+        why='No edge after fees. Skipping is a decision too.';
+        if(edge>=.05){call=side;why=`Model edge ${Math.round(edge*100)}¢ a share after fees. Unproven, so paper only.`;k.sig=k.sig||{side,cost,strike};break}
+      }
+    }
+    q('call').textContent=call;q('why').textContent=why;
+    q('call').style.color=call==='UP'?'var(--up)':call==='DOWN'?'var(--dn)':'';
+  }
+  trades=trades.filter(t=>now-t[0]<15000);
+  let buy=0,sell=0;for(const t of trades)t[2]?buy+=t[1]:sell+=t[1];
+  const tot=buy+sell,bp=tot?Math.round(buy/tot*100):50;
+  $('flow').textContent=tot<50000?`Too thin to mean much (${usd(tot)} traded).`:`Buyers ${bp}%, sellers ${100-bp}% of ${usd(tot)}.`;
+  $('fb').style.width=bp+'%';
+  const hr=recent();
+  if(hr.length)$('zone').textContent=`High ${usd(Math.max(...hr.map(c=>c.hi)))}, low ${usd(Math.min(...hr.map(c=>c.lo)))}`;
+}
+function draw(){
+  const c=$('c'),g=c.getContext('2d'),w=c.width=c.clientWidth,h=c.height=180,s=Date.now()/1000;
+  const pts=[...hist].filter(([t])=>t>s-900).sort((a,b)=>a[0]-b[0]); if(pts.length<2)return;
+  const lines=M.map(k=>[k.m+'m',+$(k.id).querySelector('.s').value||opens.get(k.start)]).filter(x=>x[1]);
+  const ys=pts.map(p=>p[1]).concat(lines.map(x=>x[1])),lo=Math.min(...ys),r=Math.max(...ys)-lo||1;
+  const X=t=>(t-s+900)/900*w,Y=p=>h-12-(p-lo)/r*(h-24);
+  g.strokeStyle=g.fillStyle=getComputedStyle(document.body).color;g.lineWidth=2;g.beginPath();
+  pts.forEach(([t,p],i)=>g[i?'lineTo':'moveTo'](X(t),Y(p)));g.stroke();
+  g.lineWidth=1;g.setLineDash([4,4]);
+  lines.forEach(([name,p],i)=>{g.beginPath();g.moveTo(0,Y(p));g.lineTo(w,Y(p));g.stroke();g.fillText(name+' price to beat',4+i*110,Y(p)-3)});
+}
+load().then(connect);setInterval(load,30000);setInterval(()=>{tick();draw()},1000);
+</script>
+</body>
+</html>
