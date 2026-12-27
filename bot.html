@@ -217,7 +217,7 @@ async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catc
 function beep(up){if(!audio)return;const t=audio.currentTime;(up?[660,880]:[660,440]).forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;g.gain.setValueAtTime(.0001,t+i*.22);g.gain.exponentialRampToValueAtTime(.3,t+i*.22+.02);g.gain.exponentialRampToValueAtTime(.0001,t+i*.22+.2);o.connect(g).connect(audio.destination);o.start(t+i*.22);o.stop(t+i*.22+.21)})}
 $('alert').onclick=()=>{const b=$('alert');if(audio){audio.close();audio=null;lock?.release();lock=null;b.textContent='🔔 Turn on buy alerts';b.setAttribute('aria-pressed','false')}else{audio=new(window.AudioContext||window.webkitAudioContext)();audio.resume();beep(true);awake();b.textContent='🔔 Alerts on';b.setAttribute('aria-pressed','true')}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&audio)awake()});
-function alerts(){for(const m in S.markets){const r=S.markets[m],a=r.advice;if(a.act!=='BUY'&&a.act!=='SELL')continue;const id=m+r.start+a.id+a.act;if(told.has(id))continue;told.add(id);beep(a.act==='BUY'&&a.side==='up');if(audio)navigator.vibrate?.([200,100,200])}
+function alerts(){for(const m in S.markets){const r=S.markets[m],a=r.advice;if(a.act!=='BUY'&&a.act!=='SELL')continue;const id=m+r.start+a.id+a.act+a.k.t;if(told.has(id))continue;told.add(id);beep(a.act==='BUY'&&a.side==='up');if(audio)navigator.vibrate?.([200,100,200])}
  const hot=Object.values(S.markets).find(r=>r.advice.act==='BUY');document.title=hot?`${arrow(hot.advice.side)}BUY ${SIDE(hot.advice.side).toUpperCase()} ${hot.m}`:'letusbull bot: BTC 5m and 15m calls'}
 const steps=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
 function priceChart(r){

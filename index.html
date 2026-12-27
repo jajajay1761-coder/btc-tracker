@@ -201,6 +201,7 @@ function summarize(log) {
   const all = log.flatMap(r => tradesOf(r).filter(([, k]) => CLOSED.includes(k.status)).map(([id, k]) => ({ id, k, end: r.end })));
   const tracks = {}; for (const id in TRACKS) tracks[id] = tally(all.filter(x => x.id === id).map(x => x.k));
   const real = all.filter(x => TRACKS[x.id].live).sort((a, b) => a.end - b.end), buys = tally(real.map(x => x.k));
+  const span = real.length ? (real.at(-1).end - real[0].end) / 86400 : 0;
   let sum = 0; const curve = real.map(x => ({ t: x.end, v: +(sum += profit(x.k)).toFixed(2) }));
   const bins = []; for (let i = 0; i < 10; i++) {
     const b = scored.filter(r => Math.min(9, Math.floor(r.final * 10)) === i);
@@ -211,7 +212,7 @@ function summarize(log) {
     calls: { n: called.length, right: called.filter(r => (r.call.side === 'up') === !!r.up).length }, buys, tracks, curve, bins,
     rounds: scored.length, brierMarket: brier('market'), brierFinal: brier('final'),
     agree: checked.length ? checked.filter(r => r.local === r.up).length / checked.length : null, checked: checked.length,
-    verdict: buys.n < 200 ? ['wait', `Not proven yet. ${buys.n} of 200 finished buys needed before the profit figure means anything.`]
+    verdict: buys.n < 200 || span < 14 ? ['wait', `Not proven yet. It needs 200 finished buys (${buys.n} so far) spread over 14 days (${Math.floor(span)} so far).`]
       : buys.roi - buys.err > 0 ? ['good', 'Positive after fees, and unlikely to be luck alone. Still a paper result.']
       : buys.roi > 0 ? ['wait', 'Positive after fees, but still within the range luck can produce.']
       : ['bad', 'Losing after fees. Do not trade this with real money.'],
@@ -414,7 +415,7 @@ class Engine {
       const k = TRACKS[id], x = r.rec, open = k.repeat ? x?.scalps?.at(-1) : x?.trades?.[id];
       const raw = v.loose ? null : v.signals[id] = signal(id, r.m, v), live = open && ['pending', 'open'].includes(open.status);
       if (live) { this.manage(r, v, id, open); continue; }
-      if (open && !(k.repeat && v.t - (open.exitT || open.t) > 5)) continue;
+      if (open && open.status !== 'missed' && !(k.repeat && v.t - (open.exitT || open.t) > 5)) continue; // a missed order may try again
       const side = this.held(r, id, raw); if (!side) continue;
       const ask = v.ask[side], t = { side, t: Math.floor(v.t), left: Math.round(v.left), p: +(side === 'up' ? v.final : 1 - v.final).toFixed(3), model: +(side === 'up' ? v.model : 1 - v.model).toFixed(3), ask, limit: +Math.min(ask + .01, k.maxAsk || k.hi).toFixed(3), btc: +this.spot.toFixed(2), status: 'pending' };
       const row = this.record(r); if (k.repeat) (row.scalps ||= []).push(t); else (row.trades ||= {})[id] = t; r.held[id] = null; this.save();
@@ -756,7 +757,7 @@ async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catc
 function beep(up){if(!audio)return;const t=audio.currentTime;(up?[660,880]:[660,440]).forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=f;g.gain.setValueAtTime(.0001,t+i*.22);g.gain.exponentialRampToValueAtTime(.3,t+i*.22+.02);g.gain.exponentialRampToValueAtTime(.0001,t+i*.22+.2);o.connect(g).connect(audio.destination);o.start(t+i*.22);o.stop(t+i*.22+.21)})}
 $('alert').onclick=()=>{const b=$('alert');if(audio){audio.close();audio=null;lock?.release();lock=null;b.textContent='🔔 Turn on buy alerts';b.setAttribute('aria-pressed','false')}else{audio=new(window.AudioContext||window.webkitAudioContext)();audio.resume();beep(true);awake();b.textContent='🔔 Alerts on';b.setAttribute('aria-pressed','true')}};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&audio)awake()});
-function alerts(){for(const m in S.markets){const r=S.markets[m],a=r.advice;if(a.act!=='BUY'&&a.act!=='SELL')continue;const id=m+r.start+a.id+a.act;if(told.has(id))continue;told.add(id);beep(a.act==='BUY'&&a.side==='up');if(audio)navigator.vibrate?.([200,100,200])}
+function alerts(){for(const m in S.markets){const r=S.markets[m],a=r.advice;if(a.act!=='BUY'&&a.act!=='SELL')continue;const id=m+r.start+a.id+a.act+a.k.t;if(told.has(id))continue;told.add(id);beep(a.act==='BUY'&&a.side==='up');if(audio)navigator.vibrate?.([200,100,200])}
  const hot=Object.values(S.markets).find(r=>r.advice.act==='BUY');document.title=hot?`${arrow(hot.advice.side)}BUY ${SIDE(hot.advice.side).toUpperCase()} ${hot.m}`:'letusbull bot: BTC 5m and 15m calls'}
 const steps=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
 function priceChart(r){

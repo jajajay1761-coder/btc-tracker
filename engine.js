@@ -91,6 +91,7 @@ function summarize(log) {
   const all = log.flatMap(r => tradesOf(r).filter(([, k]) => CLOSED.includes(k.status)).map(([id, k]) => ({ id, k, end: r.end })));
   const tracks = {}; for (const id in TRACKS) tracks[id] = tally(all.filter(x => x.id === id).map(x => x.k));
   const real = all.filter(x => TRACKS[x.id].live).sort((a, b) => a.end - b.end), buys = tally(real.map(x => x.k));
+  const span = real.length ? (real.at(-1).end - real[0].end) / 86400 : 0;
   let sum = 0; const curve = real.map(x => ({ t: x.end, v: +(sum += profit(x.k)).toFixed(2) }));
   const bins = []; for (let i = 0; i < 10; i++) {
     const b = scored.filter(r => Math.min(9, Math.floor(r.final * 10)) === i);
@@ -101,7 +102,7 @@ function summarize(log) {
     calls: { n: called.length, right: called.filter(r => (r.call.side === 'up') === !!r.up).length }, buys, tracks, curve, bins,
     rounds: scored.length, brierMarket: brier('market'), brierFinal: brier('final'),
     agree: checked.length ? checked.filter(r => r.local === r.up).length / checked.length : null, checked: checked.length,
-    verdict: buys.n < 200 ? ['wait', `Not proven yet. ${buys.n} of 200 finished buys needed before the profit figure means anything.`]
+    verdict: buys.n < 200 || span < 14 ? ['wait', `Not proven yet. It needs 200 finished buys (${buys.n} so far) spread over 14 days (${Math.floor(span)} so far).`]
       : buys.roi - buys.err > 0 ? ['good', 'Positive after fees, and unlikely to be luck alone. Still a paper result.']
       : buys.roi > 0 ? ['wait', 'Positive after fees, but still within the range luck can produce.']
       : ['bad', 'Losing after fees. Do not trade this with real money.'],
@@ -304,7 +305,7 @@ class Engine {
       const k = TRACKS[id], x = r.rec, open = k.repeat ? x?.scalps?.at(-1) : x?.trades?.[id];
       const raw = v.loose ? null : v.signals[id] = signal(id, r.m, v), live = open && ['pending', 'open'].includes(open.status);
       if (live) { this.manage(r, v, id, open); continue; }
-      if (open && !(k.repeat && v.t - (open.exitT || open.t) > 5)) continue;
+      if (open && open.status !== 'missed' && !(k.repeat && v.t - (open.exitT || open.t) > 5)) continue; // a missed order may try again
       const side = this.held(r, id, raw); if (!side) continue;
       const ask = v.ask[side], t = { side, t: Math.floor(v.t), left: Math.round(v.left), p: +(side === 'up' ? v.final : 1 - v.final).toFixed(3), model: +(side === 'up' ? v.model : 1 - v.model).toFixed(3), ask, limit: +Math.min(ask + .01, k.maxAsk || k.hi).toFixed(3), btc: +this.spot.toFixed(2), status: 'pending' };
       const row = this.record(r); if (k.repeat) (row.scalps ||= []).push(t); else (row.trades ||= {})[id] = t; r.held[id] = null; this.save();

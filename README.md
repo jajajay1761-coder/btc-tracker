@@ -50,7 +50,7 @@ Every round from December 14 to 27, 2026, replayed second by second from real Po
 
 **This is promising, not proof.** The rules were picked by trying many ideas on these same two weeks, which makes any result look better than it is. The margins are thin: one lost 5m Strong call wipes out about 20 wins. Real orders may also fill at worse prices than past trades suggest.
 
-Do not use real money unless the dashboard shows 200 or more finished buys and calls the result positive after fees.
+Do not use real money unless the dashboard shows 200 or more finished buys over at least 14 days and calls the result positive after fees.
 
 Check it yourself:
 

@@ -47,3 +47,12 @@ test('a rough price to beat never leads to a buy, and is replaced when better da
   e.candles.set(r.start - 60, { t: r.start - 60, o: 9e4, h: 9e4, l: 9e4, c: 9e4, done: true }); e.evaluate(r, w.time()); assert.equal(r.src, 'candle'); assert.equal(r.view.loose, true); assert.deepEqual(r.view.signals, {});
   e.cb = cb; e.evaluate(r, w.time()); assert.equal(r.src, 'live'); assert.ok(r.K > 95000); assert.equal(r.view.loose, false);
 });
+test('a missed order tries again in the same round', () => {
+  const w = world(0); w.run(5000); const e = w.eng, r = e.rounds['5m'], x = e.record(r); x.trades = { strong: { side: 'up', t: w.time() - 60, status: 'missed' } }; r.held = {};
+  const v = { ...r.view, t: w.time(), loose: false, left: 100, age: 200, model: .97, market: .95, final: .955, spread: .02, ask: { up: .96, down: .06 }, bid: { up: .94, down: .04 } };
+  for (let i = 0; i < 3; i++) { r.fresh = true; e.trade(r, v); } assert.equal(x.trades.strong.status, 'pending'); x.trades.strong.status = 'won'; for (let i = 0; i < 4; i++) e.trade(r, v); assert.equal(x.trades.strong.status, 'won');
+});
+test('a fast start is not proof: the verdict needs 14 days as well as 200 buys', () => {
+  const log = n => Array.from({ length: 300 }, (_, i) => ({ m: '5m', end: i * n, up: 1, trades: { strong: { side: 'up', status: 'won', shares: 11, spent: 10 } } }));
+  assert.equal(E.summarize(log(300)).verdict[0], 'wait'); assert.equal(E.summarize(log(6000)).verdict[0], 'good');
+});
