@@ -33,3 +33,6 @@ test('market data parsing', () => {
   const b = E.readBook({ asks: [{ price: '.6', size: '1' }, { price: '.5', size: '2' }], bids: [{ price: '.3', size: '1' }, { price: '.4', size: '1' }] }); assert.equal(b.asks[0][0], .5); assert.equal(b.bids[0][0], .4);
 });
 
+test('index.html is up to date with bot.html and engine.js', () => {
+  assert.equal(require('node:fs').readFileSync(__dirname + '/index.html', 'utf8'), require('./build.js')(), 'Run: node build.js');
+});

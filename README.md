@@ -11,7 +11,7 @@ It paper trades only. It cannot place real orders.
 
 Then open http://localhost:8080. The record is saved in `record.json`, and recording continues when the page is closed.
 
-**In a browser or on a phone.** Open `bot.html` from GitHub Pages. It works on its own, but only records while the tab is open.
+**In a browser or on a phone.** Open `index.html`, from GitHub Pages or straight from your computer. The whole bot is in that one file, but it only records while the tab is open.
 
 ## How it decides
 
@@ -19,7 +19,7 @@ Then open http://localhost:8080. The record is saved in `record.json`, and recor
 2. **Blend with the market.** Polymarket's price is a strong forecast, so the bot mixes it in. The mix started from the backtest below and re-learns from the bot's own record after 100 rounds.
 3. **Worth buying?** Only if the chance beats the price plus the fee by at least 3¢ a share, for 3 seconds in a row, with a sane spread. Paper orders fill 2 seconds later against the real order book.
 
-EMA, RSI and momentum are left out on purpose. In the older `index.html` backtest they called direction about as well as a coin flip.
+EMA, RSI and momentum are left out on purpose. In the older `v8.html` backtest they called direction about as well as a coin flip.
 
 ## What the backtest found
 
@@ -49,8 +49,9 @@ Limits of the test: it sees one market price per minute, assumes 1¢ of slippage
 | File | What it does |
 |---|---|
 | `engine.js` | Prices, probability, decisions and paper trading. Settings are at the top |
-| `bot.html` | The dashboard |
+| `index.html` | The whole bot in one file. Made by `node build.js`, so don't edit it by hand |
+| `bot.html` | The dashboard's source |
 | `bot.js` | Runs the engine and serves the dashboard |
 | `backtest.js` | Replays real past rounds |
 | `*.test.js`, `sim.js` | Tests. Run with `node --test` |
-| `index.html` | The older v8 page, unchanged |
+| `v8.html` | The older v8 page, unchanged. It also covers Kalshi |

@@ -79,7 +79,7 @@ th,td{text-align:left;padding:7px 14px 7px 0;border-top:1px solid var(--grid);wh
 'use strict';
 const $=id=>document.getElementById(id),NS='http://www.w3.org/2000/svg';
 const usd=(x,d=0)=>x==null?'--':(x<0?'−$':'$')+Math.abs(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
-const plus=(x,d=2)=>(x<0?'−$':'+$')+Math.abs(x).toFixed(d),pc=p=>p==null?'--':Math.round(p*100)+'%',ct=p=>p==null?'--':+(p*100).toFixed(1)+'¢';
+const plus=(x,d=2)=>(x<0?'−$':'+$')+Math.abs(x).toFixed(d),pc=p=>p==null?'--':p>.99&&p<1?'>99%':p>0&&p<.01?'<1%':Math.round(p*100)+'%',ct=p=>p==null?'--':+(p*100).toFixed(1)+'¢';
 const hm=t=>new Date(t*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),hms=t=>new Date(t*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'});
 const clock=s=>{s=Math.max(0,Math.ceil(s));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
