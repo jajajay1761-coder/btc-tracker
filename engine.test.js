@@ -22,6 +22,7 @@ test('fee and order walking', () => {
   near(E.cost(.5, .05), .5125, 1e-12); const w = E.walk([[.5, 10], [.52, 100], [.6, 999]], 20, .55, .05);
   near(w.spent, 20, 1e-9); assert.ok(w.price > .5 && w.price < .52); assert.equal(E.walk([[.6, 50]], 20, .55, .05), null);
 });
+test('selling into the bids', () => { near(E.dump([[.5, 10], [.4, 10]], 15, .05), 10 * (.5 - .0125) + 5 * (.4 - .012), 1e-9); });
 test('weight learning follows whoever is right, and waits for data', () => {
   const rows = Array.from({ length: 800 }, () => { const t = .1 + .8 * rnd(); return { up: rnd() < t ? 1 : 0, good: t, bad: .5 + (rnd() - .5) * .8 }; });
   assert.ok(E.fitWeight(rows.map(r => ({ up: r.up, model: r.good, market: r.bad })), .5) >= .8); assert.ok(E.fitWeight(rows.map(r => ({ up: r.up, model: r.bad, market: r.good })), .5) <= .2);

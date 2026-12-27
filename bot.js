@@ -17,7 +17,7 @@ const storage = {
   save(log) { fs.writeFileSync(FILE + '.tmp', JSON.stringify(log)); fs.renameSync(FILE + '.tmp', FILE); }
 };
 const engine = new Engine({ storage });
-const files = { '/': ['bot.html', 'text/html; charset=utf-8'], '/engine.js': ['engine.js', 'text/javascript; charset=utf-8'] };
+const files = { '/': ['bot.html', 'text/html; charset=utf-8'], '/engine.js': ['engine.js', 'text/javascript; charset=utf-8'], '/chart-lib.js': ['chart-lib.js', 'text/javascript; charset=utf-8'] };
 const server = http.createServer((q, s) => {
   const url = q.url.split('?')[0];
   if (url === '/api/state') { s.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); return s.end(JSON.stringify(engine.snapshot())); }
@@ -27,17 +27,17 @@ const server = http.createServer((q, s) => {
 server.on('error', e => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is busy. Try PORT=${PORT + 1} node bot.js` : e.message); process.exit(1); });
 server.listen(PORT, '127.0.0.1', () => { engine.start(); console.log(`Dashboard: http://localhost:${PORT}\nPaper trading only. Record: ${FILE}`); });
 
-const said = new Map(), stamp = () => new Date().toLocaleTimeString();
+const said = new Set(), cents = p => (p * 100).toFixed(1) + 'c';
+const say = (id, text) => { if (!said.has(id)) { said.add(id); if (process.uptime() > 5) console.log(new Date().toLocaleTimeString(), text); } };
 setInterval(() => {
   for (const r of engine.log.slice(-20)) {
-    const id = r.m + r.start, k = r.call, state = !k ? null : r.up != null ? 'done' : k.status;
-    if (!state || said.get(id) === state) continue;
-    if (!said.has(id) && state === 'done') { said.set(id, state); continue; }
-    said.set(id, state); const S = k.side.toUpperCase();
-    if (state === 'pending') console.log(`${stamp()} ${r.m} BUY ${S} up to ${(k.limit * 100).toFixed(0)}c | ${(k.p * 100).toFixed(0)}% | ${k.evidence.join(' | ')}`);
-    if (state === 'filled') console.log(`${stamp()} ${r.m} paper fill ${k.shares} ${S} at ${(k.fill * 100).toFixed(1)}c`);
-    if (state === 'missed') console.log(`${stamp()} ${r.m} ${S} not filled, price moved away`);
-    if (state === 'done' && k.status === 'filled') console.log(`${stamp()} ${r.m} ${(k.side === 'up') === !!r.up ? 'WON' : 'LOST'} | paper net $${engine.stats.all.net.toFixed(2)} over ${engine.stats.all.calls} buys`);
+    const id = r.m + r.start; if (r.call) say(id + 'c', `${r.m} call: ${r.call.side.toUpperCase()} ${(r.call.p * 100).toFixed(0)}%`);
+    for (const [k, t] of Engine.tradesOf(r)) {
+      const tr = Engine.TRACKS[k], n = id + k + t.t, what = `${r.m} ${tr.name.toLowerCase()}${tr.live ? '' : ' (practice)'} ${t.side.toUpperCase()}`;
+      say(n, `${tr.live ? 'BUY ' : ''}${what} at ${cents(t.limit)} or less`);
+      if (['won', 'lost', 'sold'].includes(t.status)) say(n + t.status, `${what} ${t.status}, ${Engine.profit(t) >= 0 ? '+' : '-'}$${Math.abs(Engine.profit(t)).toFixed(2)}`);
+    }
+    if (r.up != null) say(id + 'r', `${r.m} finished ${r.up ? 'UP' : 'DOWN'}`);
   }
 }, 1000);
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => { engine.save(); engine.stop(); process.exit(0); });
