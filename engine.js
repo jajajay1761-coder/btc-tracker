@@ -15,14 +15,10 @@ const CONFIG = {
     '15m': { len: 900, twap: 60, check: 300, open: 30, stop: 30, weight: 0.35 },
   },
   fee: 0.05,            // taker fee = rate * p * (1-p) per share. Replaced by the market's own rate when it is published
-  minEdge: 0.03,        // expected profit per share, after fee, before a call
-  minEdgeLoose: 0.05,   // same, while Coinbase has not yet been lined up with Polymarket's official price
-  maxGap: 0.20,         // if we disagree with the market by more than this, assume we are the one missing something
-  minAsk: 0.08, maxAsk: 0.95, maxSpread: 0.05,
-  hold: 3,              // seconds a signal must survive before it becomes a call
   fillDelay: 2,         // paper orders fill against the book this many seconds later, not the one that triggered them
+  hold: 3,              // seconds a signal must survive before it becomes a call
+  stake: 10,            // dollars per paper trade
   minShares: 5,
-  bankroll: 1000, kelly: 0.25, maxStake: 0.02,
 };
 
 /* ================= maths (pure, tested) ================= */
@@ -107,6 +103,34 @@ function summarize(log) {
       : ['bad', 'Losing after fees. Do not trade this with real money.'],
   };
 }
+
+/* ================= the rules, shared by the live bot and backtest.js =================
+ * Each track is one kind of trade. `live` tracks tell you to buy. The rest are practice: they lost money, or proved
+ * nothing, on past rounds, so they are recorded on paper and never shown as an instruction. */
+const TRACKS = {
+  strong: { name: 'Strong call', live: true, stop: 20, spread: .04, min: { '5m': .93, '15m': .80 }, both: { '5m': true, '15m': false }, maxAsk: .97 },
+  early:  { name: 'Early call', live: true, only: '15m', stop: 25, spread: .04, lo: .50, hi: .85, gap: .05 },
+  cheap:  { name: 'Long shot', live: false, stop: 25, spread: .04, lo: .05, hi: .50, gap: .10 },
+  scalp:  { name: 'Scalp', live: false, repeat: true, stop: 60, spread: .03, lo: .15, hi: .85, jump: .12, lag: .05, tp: .08, sl: .05, time: 90 },
+};
+// v: { left, age, model, market, final, spread, ask:{up,down}, model10, market10 }  ->  'up', 'down' or null
+function signal(id, m, v) {
+  const k = TRACKS[id]; if (k.only && k.only !== m) return null;
+  if (v.market == null || v.age < 30 || v.left < k.stop || v.spread > k.spread + 1e-9) return null;
+  const mine = s => s === 'up' ? v.model : 1 - v.model;
+  if (id === 'strong') {
+    const s = v.final >= .5 ? 'up' : 'down', c = Math.max(v.final, 1 - v.final);
+    return c >= k.min[m] && (!k.both[m] || mine(s) >= k.min[m]) && v.ask[s] != null && v.ask[s] <= k.maxAsk ? s : null;
+  }
+  for (const s of ['up', 'down']) {
+    const a = v.ask[s], d = s === 'up' ? 1 : -1; if (a == null || a < k.lo || a >= k.hi) continue;
+    if (id === 'scalp') { if (v.model10 != null && d * (v.model - v.model10) > k.jump && d * (v.market - v.market10) < k.lag) return s; }
+    else if (mine(s) - a >= k.gap && mine(s) - a <= .5) return s;
+  }
+  return null;
+}
+// what would make the strong call fire: the Bitcoin price where the bot's own estimate reaches the bar
+function priceFor(p, o) { let lo = o.K * .97, hi = o.K * 1.03; if (fairProb({ ...o, spot: hi }).p < p || fairProb({ ...o, spot: lo }).p > p) return null; for (let i = 0; i < 40; i++) { const x = (lo + hi) / 2; if (fairProb({ ...o, spot: x }).p < p) lo = x; else hi = x; } return (lo + hi) / 2; }
 
 /* ================= helpers ================= */
 const parse = v => typeof v === 'string' ? JSON.parse(v) : v;
