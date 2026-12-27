@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>letusbull — Polymarket 5m & 15m Live BTC Tracker</title>
+  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    :root {
+      --bg-main: #090e17;
+      --bg-card: #101726;
+      --bg-card-inner: #151f32;
+      --border: #1e293b;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --gold: #f59e0b;
+      --blue: #3b82f6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg-main); color: var(--text-main); padding: 14px; display: flex; justify-content: center; }
+    .container { width: 100%; max-width: 960px; display: flex; flex-direction: column; gap: 14px; }
+
+    /* Top Bar & Timeframe Mode Toggle */
+    .topbar { display: flex; justify-content: space-between; align-items: center; background: var(--bg-card); border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px; flex-wrap: wrap; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; letter-spacing: 0.4px; }
+    .brand span { color: var(--blue); font-size: 0.72rem; background: rgba(59,130,246,0.15); padding: 3px 8px; border-radius: 6px; border: 1px solid rgba(59,130,246,0.3); }
+    .mode-toggle { display: flex; background: var(--bg-main); padding: 4px; border-radius: 10px; border: 1px solid var(--border); }
+    .mode-btn { background: transparent; border: none; color: var(--text-muted); padding: 7px 16px; border-radius: 7px; font-weight: 700; cursor: pointer; font-size: 0.85rem; transition: 0.2s; }
+    .mode-btn.active { background: var(--blue); color: #fff; }
+
+    /* Card Base */
+    .card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    .card-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); font-weight: 700; margin-bottom: 6px; }
+
+    /* 10-Interval History Grid */
+    .history-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .hist-pill { background: var(--bg-card-inner); border: 1px solid var(--border); border-radius: 10px; padding: 8px 6px; text-align: center; }
+    .hist-dir { font-size: 0.78rem; font-weight: 800; }
+    .hist-dir.up { color: var(--green); }
+    .hist-dir.down { color: var(--red); }
+    .hist-time { font-size: 0.68rem; color: var(--text-muted); margin-top: 2px; }
+
+    /* Best Guess Hero Card */
+    .guess-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+    .guess-title { font-size: 1.25rem; font-weight: 800; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .guess-sub { font-size: 0.78rem; color: var(--text-muted); font-weight: 400; }
+    .guess-meta { font-size: 0.76rem; color: var(--text-muted); margin-top: 4px; line-height: 1.45; }
+    .countdown-box { text-align: right; min-width: 85px; }
+    .countdown-val { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .signal-banner { margin: 14px 0; padding: 18px; border-radius: 12px; text-align: center; font-size: 1.65rem; font-weight: 900; letter-spacing: 1px; border: 1px solid; transition: 0.3s; }
+    .signal-banner.up { background: var(--green-bg); color: var(--green); border-color: rgba(16, 185, 129, 0.4); }
+    .signal-banner.down { background: var(--red-bg); color: var(--red); border-color: rgba(239, 68, 68, 0.4); }
+    .metrics-line { font-size: 0.82rem; color: #cbd5e1; line-height: 1.55; margin-bottom: 8px; }
+    .disclaimer { font-size: 0.7rem; color: #64748b; line-height: 1.4; }
+
+    /* 4-Box Price & Target Grid */
+    .grid-2x2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .stat-val { font-size: 1.45rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .stat-sub { font-size: 0.74rem; color: var(--text-muted); margin-top: 3px; line-height: 1.3; }
+    .text-green { color: var(--green); }
+    .text-red { color: var(--red); }
+    .text-gold { color: var(--gold); }
+
+    /* Chart Section */
+    .chart-controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+    .btn-group { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill-btn { background: var(--bg-card-inner); border: 1px solid var(--border); color: var(--text-muted); padding: 5px 11px; border-radius: 20px; font-size: 0.76rem; font-weight: 700; cursor: pointer; }
+    .pill-btn.active { border-color: var(--blue); color: #fff; background: rgba(59, 130, 246, 0.2); }
+    .trend-badges { display: flex; gap: 6px; margin-bottom: 8px; }
+    .t-badge { font-size: 0.7rem; font-weight: 800; padding: 3px 8px; border-radius: 5px; border: 1px solid; }
+    .t-badge.up { color: var(--green); background: var(--green-bg); border-color: rgba(16,185,129,0.3); }
+    .t-badge.down { color: var(--red); background: var(--red-bg); border-color: rgba(239,68,68,0.3); }
+    #chart { width: 100%; height: 320px; border-radius: 10px; overflow: hidden; }
+
+    /* Market Emotion & Polymarket Probability */
+    .emotion-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+    .prob-row { margin-top: 10px; }
+    .prob-header { display: flex; justify-content: space-between; font-size: 0.85rem; font-weight: 800; margin-bottom: 5px; }
+    .bar-track { width: 100%; height: 8px; background: #1e293b; border-radius: 99px; overflow: hidden; }
+    .bar-fill-green { height: 100%; background: var(--green); transition: width 0.3s ease; }
+    .bar-fill-red { height: 100%; background: var(--red); transition: width 0.3s ease; }
+
+    /* Buy vs Sell Pressure */
+    .pressure-split { display: flex; justify-content: space-between; align-items: flex-end; margin: 12px 0; }
+    .pressure-bar { display: flex; width: 100%; height: 10px; border-radius: 99px; overflow: hidden; background: #1e293b; margin-bottom: 10px; }
+    .p-buy { background: var(--green); transition: width 0.25s; }
+    .p-sell { background: var(--red); transition: width 0.25s; }
+
+    @media (max-width: 600px) {
+      .history-grid { grid-template-columns: repeat(2, 1fr); }
+      .stat-val { font-size: 1.2rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Top Header & Polymarket 5m / 15m Selector -->
+    <div class="topbar">
+      <div class="brand">
+        🐂 letusbull <span>POLYMARKET LIVE</span>
+      </div>
+      <div class="mode-toggle">
+        <button class="mode-btn active" id="btn-5m" onclick="setMarketMode('5m')">5m Market</button>
+        <button class="mode-btn" id="btn-15m" onclick="setMarketMode('15m')">15m Market</button>
+      </div>
+    </div>
+
+    <!-- Last 10 Intervals History -->
+    <div class="card">
+      <div class="card-label" id="hist-label">Recent 5-Minute Settlements (Live History)</div>
+      <div class="history-grid" id="history-grid"></div>
+    </div>
+
+    <!-- BEST GUESS Card -->
+    <div class="card">
+      <div class="guess-header">
+        <div>
+          <div class="guess-title">
+            BEST GUESS <span class="guess-sub" id="guess-cadence">(guess changes every 45 sec)</span>
+          </div>
+          <div class="guess-meta" id="guess-meta">
+            Connecting to live BTC streams...
+          </div>
+        </div>
+        <div class="countdown-box">
+          <div class="card-label" style="margin-bottom:2px;">Next update</div>
+          <div class="countdown-val" id="next-update-timer">00:45</div>
+        </div>
+      </div>
+
+      <div class="signal-banner up" id="signal-banner">CONNECTING...</div>
+
+      <div class="metrics-line" id="metrics-line">
+        Projected $-- vs. target $-- · exchange median $-- · 1h $-- · 5m $-- · EMA -- · RSI -- · 3m buy flow --% · --/-- candles UP
+      </div>
+      <div class="disclaimer">
+        Uses live multi-exchange BTC spot feeds (Coinbase, Kraken, OKX, Bybit) with 1-minute EMA/RSI, interval candle direction, 1-hour trend projection, and executed taker flow. Polymarket odds are excluded from the signal formula.
+      </div>
+    </div>
+
+    <!-- 4-Stat Grid -->
+    <div class="grid-2x2">
+      <div class="card">
+        <div class="card-label">LIVE BITCOIN PRICE</div>
+        <div class="stat-val" id="live-price">$--.--</div>
+        <div class="stat-sub" id="live-price-sub">Live Coinbase / Kraken / OKX / Bybit</div>
+      </div>
+      <div class="card">
+        <div class="card-label">POLYMARKET TARGET PRICE</div>
+        <div class="stat-val text-gold" id="target-price">$--.--</div>
+        <div class="stat-sub" id="target-sub">Official Polymarket strike / open</div>
+      </div>
+      <div class="card">
+        <div class="card-label">DISTANCE FROM TARGET</div>
+        <div class="stat-val text-green" id="target-dist">$0.00</div>
+        <div class="stat-sub" id="target-dist-sub">Calculating live spread...</div>
+      </div>
+      <div class="card">
+        <div class="card-label" id="timer-card-label">POLYMARKET TIME REMAINING</div>
+        <div class="stat-val text-gold" id="window-timer">--:--</div>
+        <div class="stat-sub" id="window-close-time">Calculating window end...</div>
+      </div>
+    </div>
+
+    <!-- Candlestick Chart + Bot Read Overlays -->
+    <div class="card">
+      <div class="chart-controls">
+        <div>
+          <div style="font-weight:800; font-size:0.95rem;">Bitcoin / U.S. Dollar</div>
+          <div style="font-size:0.74rem; color:var(--text-muted);" id="chart-sub">Live exchange candles · 1 minute</div>
+        </div>
+        <div class="btn-group">
+          <button class="pill-btn active" onclick="setCandleTf('1m', this)">1 min</button>
+          <button class="pill-btn" onclick="setCandleTf('5m', this)">5 min</button>
+          <button class="pill-btn" onclick="setCandleTf('15m', this)">15 min</button>
+          <button class="pill-btn active" id="bot-read-btn" onclick="toggleBotRead()">Bot Read: ON</button>
+        </div>
+      </div>
+      <div class="trend-badges">
+        <span class="t-badge up" id="badge-1m">1m --</span>
+        <span class="t-badge up" id="badge-5m">5m --</span>
+        <span class="t-badge up" id="badge-15m">15m --</span>
+      </div>
+      <div id="chart"></div>
+    </div>
+
+    <!-- Market Emotion & Polymarket Live Probability -->
+    <div class="grid-2x2">
+      <div class="card">
+        <div class="card-label">MARKET EMOTION</div>
+        <div style="font-size:1.15rem; font-weight:800; margin:6px 0;" id="emotion-title">
+          <span class="emotion-dot" style="background:var(--green);"></span>MARKET EMOTION --
+        </div>
+        <div class="stat-sub" id="emotion-sub">1-minute BTC candle $0.00 from open.</div>
+        <div style="margin-top:10px; padding:8px 10px; background:rgba(245,158,11,0.08); border:1px solid rgba(245,158,11,0.25); border-radius:8px; font-size:0.72rem; color:#cbd5e1;">
+          Polymarket 5m/15m rounds settle on Chainlink BTC/USD Data Streams at window close.
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-label">POLYMARKET PROBABILITY</div>
+        <div class="stat-sub" id="poly-source-note">Syncing Polymarket CLOB orderbook...</div>
+        <div class="prob-row">
+          <div class="prob-header"><span>UP</span><span id="prob-up-txt">--%</span></div>
+          <div class="bar-track"><div class="bar-fill-green" id="prob-up-bar" style="width:50%"></div></div>
+        </div>
+        <div class="prob-row">
+          <div class="prob-header"><span>DOWN</span><span id="prob-down-txt">--%</span></div>
+          <div class="bar-track"><div class="bar-fill-red" id="prob-down-bar" style="width:50%"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Trading Force & Price Fluctuation -->
+    <div class="grid-2x2">
+      <div class="card">
+        <div class="card-label">↗ Trading force</div>
+        <div class="stat-val text-green" id="force-label">--</div>
+        <div class="stat-sub" id="force-sub">$0.00 in the last minute</div>
+      </div>
+      <div class="card">
+        <div class="card-label">〰 Price fluctuation</div>
+        <div class="stat-val" id="fluct-label">--</div>
+        <div class="stat-sub" id="fluct-sub">$0.00 swing this minute</div>
+      </div>
+    </div>
+
+    <!-- Buy vs. Sell Pressure -->
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:4px;">
+        <div style="font-weight:800; font-size:1rem;">Buy vs. Sell Pressure</div>
+        <div class="stat-sub" id="flow-feed-label">Live Spot Taker Flow · rolling 60 seconds</div>
+      </div>
+      <div class="pressure-split">
+        <div>
+          <div class="stat-sub">Buy Pressure (UP) · <span id="buy-pct">50%</span></div>
+          <div class="stat-val text-green" id="buy-vol">$0.00</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="stat-sub">Sell Pressure (DOWN) · <span id="sell-pct">50%</span></div>
+          <div class="stat-val text-red" id="sell-vol">$0.00</div>
+        </div>
+      </div>
+      <div class="pressure-bar">
+        <div class="p-buy" id="p-buy-bar" style="width:50%"></div>
+        <div class="p-sell" id="p-sell-bar" style="width:50%"></div>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div class="stat-sub">Total executed dollar volume · last 60 seconds</div>
+        <div style="font-weight:800; font-size:0.95rem;" id="total-vol">$0.00</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- STATE ---
+    let marketMode = '5m';
+    let candleTf = '1m';
+    let botReadOn = true;
+
+    let serverTimeOffsetMs = 0;
+
+    const prices = { coinbase: null, kraken: null, okx: null, bybit: null };
+    let trades60s = [];
+    let trades3m = [];
+    let candles1m = [];
+
+    let activeSlug = null;
+    let activeWindowStart = null;
+    let activeWindowEnd = null;
+    let targetPrice = null;
+    let targetSource = 'Window start open';
+    let upTokenId = null;
+    let polyUpProb = null;
+    let polyQuestion = '';
+
+    let nextGuessUpdateTs = 0;
+    let lockedGuess = null;
+
+    // --- SAFE CHART SETUP (never crashes if CDN is blocked on mobile) ---
+    let chart = null, candleSeries = null;
+    let targetLine = null, resLine = null, supLine = null, paceLine = null;
+
+    try {
+      const chartEl = document.getElementById('chart');
+      if (window.LightweightCharts && chartEl) {
+        chart = LightweightCharts.createChart(chartEl, {
+          layout: { background: { color: '#101726' }, textColor: '#94a3b8' },
+          grid: { vertLines: { color: '#1e293b' }, horzLines: { color: '#1e293b' } },
+          crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+          timeScale: { timeVisible: true, secondsVisible: false, borderColor: '#1e293b' },
+          rightPriceScale: { borderColor: '#1e293b' }
+        });
+        candleSeries = chart.addCandlestickSeries({
+          upColor: '#10b981', downColor: '#ef4444', borderVisible: false, wickUpColor: '#10b981', wickDownColor: '#ef4444'
+        });
+        window.addEventListener('resize', () => {
+          if (chart) chart.applyOptions({ width: chartEl.clientWidth });
+        });
+      }
+    } catch (e) {
+      console.warn('Chart init fallback:', e);
+    }
+
+    function fmtUSD(v) {
+      if (v === null || isNaN(v)) return '$--.--';
+      return '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function getTrueNowMs() {
+      return Date.now() + serverTimeOffsetMs;
+    }
+
+    // --- CLOCK SYNC WITH TIMEOUT ---
+    async function fetchWithTimeout(url, ms = 3500) {
+      const ctrl = new AbortController();
+      const id = setTimeout(() => ctrl.abort(), ms);
+      try {
+        const res = await fetch(url, { signal: ctrl.signal });
+        clearTimeout(id);
+        return res;
+      } catch (e) {
+        clearTimeout(id);
+        throw e;
+      }
+    }
+
+    async function syncServerClock() {
+      try {
+        const t0 = Date.now();
+        const res = await fetchWithTimeout('https://api.exchange.coinbase.com/time', 3000);
+        const data = await res.json();
+        const t1 = Date.now();
+        if (data && data.epoch) {
+          serverTimeOffsetMs = (data.epoch * 1000 + (t1 - t0) / 2) - t1;
+          return;
+        }
+      } catch (e) {}
+
+      try {
+        const t0 = Date.now();
+        const res = await fetchWithTimeout('https://clob.polymarket.com/time', 3000);
+        const data = await res.json();
+        const t1 = Date.now();
+        const epochSec = typeof data === 'number' ? data : (data.timestamp || data.time || data.epoch);
+        if (epochSec) {
+          serverTimeOffsetMs = (Number(epochSec) * 1000 + (t1 - t0) / 2) - t1;
+        }
+      } catch (e) {}
+    }
+
+    // --- LOAD HISTORICAL 1M CANDLES & TRADES (MULTI-SOURCE FALLBACK) ---
+    async function loadHistory() {
+      // 1. Try Coinbase 1m candles + trades
+      try {
+        const [cRes, tRes] = await Promise.all([
+          fetchWithTimeout('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=60', 4000),
+          fetchWithTimeout('https://api.exchange.coinbase.com/products/BTC-USD/trades?limit=250', 4000)
+        ]);
+        const cData = await cRes.json();
+        if (Array.isArray(cData) && cData.length > 0) {
+          candles1m = cData.slice(0, 120).reverse().map(c => ({
+            time: c[0], open: c[3], high: c[2], low: c[1], close: c[4]
+          }));
+        }
+
+        const tData = await tRes.json();
+        const now = getTrueNowMs();
+        if (Array.isArray(tData)) {
+          tData.forEach(t => {
+            const ts = new Date(t.time).getTime();
+            const usd = parseFloat(t.price) * parseFloat(t.size);
+            const side = t.side === 'sell' ? 'buy' : 'sell';
+            if (now - ts <= 60000) trades60s.push({ ts, usd, side });
+            if (now - ts <= 180000) trades3m.push({ ts, usd, side });
+          });
+        }
+      } catch (e) {
+        console.warn('Coinbase REST fallback triggered');
+      }
+
+      // 2. Fallback to Kraken REST OHLC if Coinbase REST was blocked
+      if (candles1m.length === 0) {
+        try {
+          const kRes = await fetchWithTimeout('https://api.kraken.com/0/public/OHLC?pair=XBTUSD&interval=1', 4000);
+          const kData = await kRes.json();
+          const list = kData?.result?.XXBTZUSD;
+          if (Array.isArray(list)) {
+            candles1m = list.slice(-120).map(c => ({
+              time: Number(c[0]), open: parseFloat(c[1]), high: parseFloat(c[2]), low: parseFloat(c[3]), close: parseFloat(c[4])
+            }));
+          }
+        } catch (e) {}
+      }
+
+      // 3. Fallback to OKX REST candles if needed
+      if (candles1m.length === 0) {
+        try {
+          const oRes = await fetchWithTimeout('https://www.okx.com/api/v5/market/candles?instId=BTC-USDT&bar=1m&limit=120', 4000);
+          const oData = await oRes.json();
+          if (Array.isArray(oData?.data)) {
+            candles1m = oData.data.reverse().map(c => ({
+              time: Math.floor(Number(c[0]) / 1000), open: parseFloat(c[1]), high: parseFloat(c[2]), low: parseFloat(c[3]), close: parseFloat(c[4])
+            }));
+          }
+        } catch (e) {}
+      }
+
+      if (candles1m.length > 0 && !prices.coinbase) {
+        prices.coinbase = candles1m[candles1m.length - 1].close;
+      }
+
+      renderChart();
+      populateHistoryGrid();
+      tick(); // Immediately render UI without waiting for Polymarket API
+      syncPolymarketRound(true); // Non-blocking background sync
+    }
+
+    // --- POLYMARKET 5M / 15M WINDOW & CORS-SAFE PROXY FALLBACK ---
+    function getPolymarketBounds(nowSec) {
+      const step = marketMode === '5m' ? 300 : 900;
+      const start = Math.floor(nowSec / step) * step;
+      return { start, end: start + step, step };
+    }
+
+    async function fetchJsonWithCorsFallback(url) {
+      try {
+        const res = await fetchWithTimeout(url, 3000);
+        if (res.ok) return await res.json();
+      } catch (e) {}
+      // AllOrigins CORS fallback if browser blocks direct Polymarket Gamma/CLOB header
+      try {
+        const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
+        const res = await fetchWithTimeout(proxyUrl, 4000);
+        if (res.ok) return await res.json();
+      } catch (e) {}
+      return null;
+    }
+
+    async function syncPolymarketRound(force = false) {
+      const nowSec = Math.floor(getTrueNowMs() / 1000);
+      const { start, end } = getPolymarketBounds(nowSec);
+      const expectedSlug = `btc-updown-${marketMode}-${start}`;
+
+      if (force || activeSlug !== expectedSlug) {
+        activeSlug = expectedSlug;
+        activeWindowStart = start;
+        activeWindowEnd = end;
+        upTokenId = null;
+        polyUpProb = null;
+        lockedGuess = null;
+
+        // Immediately set accurate start-of-window BTC open price so target is never blank
+        const openCandle = candles1m.find(c => c.time === start);
+        if (openCandle) {
+          targetPrice = openCandle.open;
+          targetSource = `Window open (${new Date(start * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
+        } else if (candles1m.length) {
+          targetPrice = candles1m[candles1m.length - 1].close;
+          targetSource = 'Live reference open';
+        }
+
+        const closeDate = new Date(activeWindowEnd * 1000);
+        document.getElementById('window-close-time').textContent =
+          `Closes ${closeDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+        document.getElementById('target-sub').textContent = targetSource;
+
+        // Query Polymarket Gamma API in background
+        const events = await fetchJsonWithCorsFallback(`https://gamma-api.polymarket.com/events?slug=${expectedSlug}`);
+        if (events && events.length > 0 && events[0].markets && events[0].markets.length > 0) {
+          const m = events[0].markets[0];
+          polyQuestion = m.question || events[0].title || expectedSlug;
+
+          if (m.endDate) {
+            const parsedEnd = Math.floor(new Date(m.endDate).getTime() / 1000);
+            if (!isNaN(parsedEnd) && parsedEnd > start) {
+              activeWindowEnd = parsedEnd;
+              const adjClose = new Date(activeWindowEnd * 1000);
+              document.getElementById('window-close-time').textContent =
+                `Closes ${adjClose.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`;
+            }
+          }
+
+          const priceMatch = polyQuestion.match(/\$([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]+)?)/);
+          if (priceMatch) {
+            targetPrice = parseFloat(priceMatch[1].replace(/,/g, ''));
+            targetSource = 'Official Polymarket strike';
+            document.getElementById('target-sub').textContent = targetSource;
+          }
+
+          try {
+            const tokens = JSON.parse(m.clobTokenIds || '[]');
+            if (tokens[0]) upTokenId = tokens[0];
+          } catch (e) {}
+        }
+      }
+
+      if (upTokenId) {
+        const midData = await fetchJsonWithCorsFallback(`https://clob.polymarket.com/midpoint?token_id=${upTokenId}`);
+        if (midData && midData.mid !== undefined) {
+          polyUpProb = Math.round(parseFloat(midData.mid) * 100);
+          document.getElementById('poly-source-note').textContent =
+            `Live Polymarket CLOB midpoint (${activeSlug})`;
+        }
+      }
+    }
+
+    // --- LIVE MULTI-EXCHANGE WEBSOCKETS ---
+    function initFeeds() {
+      try {
+        const cb = new WebSocket('wss://ws-feed.exchange.coinbase.com');
+        cb.onopen = () => cb.send(JSON.stringify({ type: 'subscribe', product_ids: ['BTC-USD'], channels: ['matches'] }));
+        cb.onmessage = (ev) => {
+          const d = JSON.parse(ev.data);
+          if (d.type === 'match' || d.type === 'last_match') {
+            const p = parseFloat(d.price);
+            const sz = parseFloat(d.size);
+            prices.coinbase = p;
+            const now = getTrueNowMs();
+            const side = d.side === 'sell' ? 'buy' : 'sell';
+            trades60s.push({ ts: now, usd: p * sz, side });
+            trades3m.push({ ts: now, usd: p * sz, side });
+            updateLiveCandle(p, Math.floor(now / 1000));
+            tick();
+          }
+        };
+      } catch (e) {}
+
+      try {
+        const kr = new WebSocket('wss://ws.kraken.com/v2');
+        kr.onopen = () => kr.send(JSON.stringify({ method: 'subscribe', params: { channel: 'ticker', symbol: ['BTC/USD'] } }));
+        kr.onmessage = (ev) => {
+          const d = JSON.parse(ev.data);
+          if (d.channel === 'ticker' && d.data && d.data[0]) {
+            prices.kraken = parseFloat(d.data[0].last);
+            if (!prices.coinbase) updateLiveCandle(prices.kraken, Math.floor(getTrueNowMs() / 1000));
+          }
+        };
+      } catch (e) {}
+
+      try {
+        const okx = new WebSocket('wss://ws.okx.com:8443/ws/v5/public');
+        okx.onopen = () => okx.send(JSON.stringify({
+          op: 'subscribe',
+          args: [{ channel: 'tickers', instId: 'BTC-USDT' }, { channel: 'trades', instId: 'BTC-USDT' }]
+        }));
+        okx.onmessage = (ev) => {
+          const d = JSON.parse(ev.data);
+          if (d.arg && d.arg.channel === 'tickers' && d.data && d.data[0]) {
+            prices.okx = parseFloat(d.data[0].last);
+          } else if (d.arg && d.arg.channel === 'trades' && d.data) {
+            const now = getTrueNowMs();
+            d.data.forEach(t => {
+              const usd = parseFloat(t.px) * parseFloat(t.sz);
+              trades60s.push({ ts: now, usd, side: t.side === 'buy' ? 'buy' : 'sell' });
+              trades3m.push({ ts: now, usd, side: t.side === 'buy' ? 'buy' : 'sell' });
+            });
+          }
+        };
+      } catch (e) {}
+
+      try {
+        const bybit = new WebSocket('wss://stream.bybit.com/v5/public/spot');
+        bybit.onopen = () => bybit.send(JSON.stringify({ op: 'subscribe', args: ['tickers.BTCUSDT'] }));
+        bybit.onmessage = (ev) => {
+          const d = JSON.parse(ev.data);
+          if (d.data && d.data.lastPrice) prices.bybit = parseFloat(d.data.lastPrice);
+        };
+      } catch (e) {}
+    }
+
+    function updateLiveCandle(price, tsSec) {
+      const bucket = Math.floor(tsSec / 60) * 60;
+      if (!candles1m.length) {
+        candles1m.push({ time: bucket, open: price, high: price, low: price, close: price });
+        if (!targetPrice) targetPrice = price;
+        return;
+      }
+      const last = candles1m[candles1m.length - 1];
+      if (last.time === bucket) {
+        last.high = Math.max(last.high, price);
+        last.low = Math.min(last.low, price);
+        last.close = price;
+      } else if (bucket > last.time) {
+        candles1m.push({ time: bucket, open: price, high: price, low: price, close: price });
+        if (candles1m.length > 180) candles1m.shift();
+        if (bucket === activeWindowStart) {
+          targetPrice = price;
+          targetSource = `Window open (${new Date(bucket * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`;
+          document.getElementById('target-sub').textContent = targetSource;
+        }
+      }
+      if (!targetPrice) targetPrice = price;
+    }
+
+    // --- TECHNICAL INDICATORS ---
+    function calcEMA(closes, period) {
+      if (closes.length < period) return closes[closes.length - 1] || 0;
+      const k = 2 / (period + 1);
+      let ema = closes.slice(0, period).reduce((a, b) => a + b, 0) / period;
+      for (let i = period; i < closes.length; i++) ema = closes[i] * k + ema * (1 - k);
+      return ema;
+    }
+
+    function calcRSI(closes, period = 14) {
+      if (closes.length <= period) return 50;
+      let gains = 0, losses = 0;
+      for (let i = closes.length - period; i < closes.length; i++) {
+        const diff = closes[i] - closes[i - 1];
+        if (diff >= 0) gains += diff; else losses -= diff;
+      }
+      if (losses === 0) return 100;
+      const rs = (gains / period) / (losses / period);
+      return Math.round(100 - (100 / (1 + rs)));
+    }
+
+    function aggregateCandles(tf) {
+      if (tf === '1m') return candles1m;
+      const step = tf === '5m' ? 300 : 900;
+      const map = new Map();
+      for (const c of candles1m) {
+        const b = Math.floor(c.time / step) * step;
+        if (!map.has(b)) map.set(b, { time: b, open: c.open, high: c.high, low: c.low, close: c.close });
+        else {
+          const agg = map.get(b);
+          agg.high = Math.max(agg.high, c.high);
+          agg.low = Math.min(agg.low, c.low);
+          agg.close = c.close;
+        }
+      }
+      return Array.from(map.values());
+    }
+
+    function renderChart() {
+      if (!candleSeries) return;
+      const data = aggregateCandles(candleTf);
+      if (!data.length) return;
+      candleSeries.setData(data);
+
+      [targetLine, resLine, supLine, paceLine].forEach(l => { if (l) candleSeries.removePriceLine(l); });
+      targetLine = resLine = supLine = paceLine = null;
+
+      if (targetPrice) {
+        targetLine = candleSeries.createPriceLine({
+          price: targetPrice, color: '#f59e0b', lineWidth: 2, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: 'TP'
+        });
+      }
+
+      if (botReadOn && data.length >= 10) {
+        const recent = data.slice(-20);
+        const resPrice = Math.max(...recent.map(c => c.high));
+        const supPrice = Math.min(...recent.map(c => c.low));
+        const slope = (recent[recent.length - 1].close - recent[0].open) / recent.length;
+        const pacePrice = recent[recent.length - 1].close + slope * 3;
+
+        resLine = candleSeries.createPriceLine({
+          price: resPrice, color: '#ef4444', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted, axisLabelVisible: true, title: 'RES'
+        });
+        supLine = candleSeries.createPriceLine({
+          price: supPrice, color: '#10b981', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted, axisLabelVisible: true, title: 'SUP'
+        });
+        paceLine = candleSeries.createPriceLine({
+          price: pacePrice, color: '#3b82f6', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: 'PACE'
+        });
+      }
+    }
+
+    function populateHistoryGrid() {
+      const grid = document.getElementById('history-grid');
+      const agg = aggregateCandles(marketMode).slice(-11, -1).reverse();
+      if (!agg.length) {
+        grid.innerHTML = `<div class="stat-sub" style="grid-column: 1 / -1;">Loading recent ${marketMode} intervals...</div>`;
+        return;
+      }
+      grid.innerHTML = agg.map(c => {
+        const isUp = c.close >= c.open;
+        const t = new Date(c.time * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        return `<div class="hist-pill">
+          <div class="hist-dir ${isUp ? 'up' : 'down'}">${isUp ? '↗ UP' : '↘ DOWN'}</div>
+          <div class="hist-time">${t}</div>
+        </div>`;
+      }).join('');
+    }
+
+    // --- MAIN 1-SECOND LIVE TICK ---
+    function tick() {
+      const now = getTrueNowMs();
+      const nowSec = Math.floor(now / 1000);
+
+      if (!activeWindowEnd || nowSec >= activeWindowEnd) {
+        const { start, end } = getPolymarketBounds(nowSec);
+        activeWindowStart = start;
+        activeWindowEnd = end;
+        activeSlug = `btc-updown-${marketMode}-${start}`;
+        syncPolymarketRound(true);
+        populateHistoryGrid();
+      }
+
+      // Always update countdown timer immediately
+      const remSec = Math.max(0, activeWindowEnd - nowSec);
+      const mins = String(Math.floor(remSec / 60)).padStart(2, '0');
+      const secs = String(remSec % 60).padStart(2, '0');
+      document.getElementById('window-timer').textContent = `${mins}:${secs}`;
+
+      trades60s = trades60s.filter(t => now - t.ts <= 60000);
+      trades3m = trades3m.filter(t => now - t.ts <= 180000);
+
+      const activeVals = Object.values(prices).filter(v => v !== null);
+      const spot = prices.coinbase || prices.kraken || prices.okx || prices.bybit || (candles1m.length ? candles1m[candles1m.length - 1].close : null);
+      if (!spot) return;
+
+      if (!targetPrice) {
+        const openCandle = candles1m.find(c => c.time === activeWindowStart);
+        targetPrice = openCandle ? openCandle.open : spot;
+      }
+
+      const sorted = activeVals.length ? [...activeVals].sort((a, b) => a - b) : [spot];
+      const median = sorted[Math.floor(sorted.length / 2)];
+
+      document.getElementById('live-price').textContent = fmtUSD(spot);
+      document.getElementById('target-price').textContent = fmtUSD(targetPrice);
+      const dist = spot - targetPrice;
+      const distEl = document.getElementById('target-dist');
+      distEl.textContent = `${dist >= 0 ? '+' : '-'}${fmtUSD(Math.abs(dist))}`;
+      distEl.className = `stat-val ${dist >= 0 ? 'text-green' : 'text-red'}`;
+      document.getElementById('target-dist-sub').textContent =
+        `${dist >= 0 ? 'Above' : 'Below'} Polymarket ${marketMode} target`;
+
+      const closes = candles1m.map(c => c.close);
+      const ema9 = calcEMA(closes, 9);
+      const ema21 = calcEMA(closes, 21);
+      const emaUp = ema9 >= ema21;
+      const rsi = calcRSI(closes, 14);
+
+      const c1h = candles1m[Math.max(0, candles1m.length - 60)];
+      const delta1h = c1h ? spot - c1h.open : 0;
+      const windowCandles = candles1m.filter(c => c.time >= (activeWindowStart || 0));
+      const upCandles = windowCandles.filter(c => c.close >= c.open).length;
+      const totalWindowCandles = marketMode === '5m' ? 5 : 15;
+
+      let buy60 = 0, sell60 = 0;
+      trades60s.forEach(t => { if (t.side === 'buy') buy60 += t.usd; else sell60 += t.usd; });
+      const tot60 = buy60 + sell60;
+      const buyPct60 = tot60 > 0 ? Math.round((buy60 / tot60) * 100) : 50;
+      const sellPct60 = 100 - buyPct60;
+
+      let buy3m = 0, sell3m = 0;
+      trades3m.forEach(t => { if (t.side === 'buy') buy3m += t.usd; else sell3m += t.usd; });
+      const buyPct3m = (buy3m + sell3m) > 0 ? Math.round((buy3m / (buy3m + sell3m)) * 100) : 50;
+
+      document.getElementById('buy-pct').textContent = `${buyPct60}%`;
+      document.getElementById('sell-pct').textContent = `${sellPct60}%`;
+      document.getElementById('buy-vol').textContent = fmtUSD(buy60);
+      document.getElementById('sell-vol').textContent = fmtUSD(sell60);
+      document.getElementById('total-vol').textContent = fmtUSD(tot60);
+      document.getElementById('p-buy-bar').style.width = `${buyPct60}%`;
+      document.getElementById('p-sell-bar').style.width = `${sellPct60}%`;
+
+      // Multi-factor quantitative projection
+      const projected = spot + (delta1h / 60) * (remSec / 60) + ((buyPct3m - 50) * 0.65) + ((ema9 - ema21) * 0.25);
+      const cadenceMs = marketMode === '5m' ? 45000 : 180000;
+      if (lockedGuess === null || now >= nextGuessUpdateTs) {
+        nextGuessUpdateTs = now + cadenceMs;
+        let score = 0;
+        if (projected > targetPrice) score += 2.2; else score -= 2.2;
+        if (spot > targetPrice) score += 1.2; else score -= 1.2;
+        if (emaUp) score += 1.0; else score -= 1.0;
+        if (buyPct3m >= 52) score += 1.0; else if (buyPct3m <= 48) score -= 1.0;
+        if (rsi > 52) score += 0.6; else if (rsi < 48) score -= 0.6;
+        lockedGuess = score >= 0 ? 'BUY UP' : 'BUY DOWN';
+      }
+
+      const updRem = Math.max(0, Math.ceil((nextGuessUpdateTs - now) / 1000));
+      document.getElementById('next-update-timer').textContent =
+        `${String(Math.floor(updRem / 60)).padStart(2, '0')}:${String(updRem % 60).padStart(2, '0')}`;
+
+      const banner = document.getElementById('signal-banner');
+      banner.textContent = lockedGuess;
+      banner.className = `signal-banner ${lockedGuess === 'BUY UP' ? 'up' : 'down'}`;
+
+      document.getElementById('guess-meta').innerHTML =
+        `Active ${marketMode} target · <code>${activeSlug}</code> · Live feeds (${Math.max(1, activeVals.length)}/4)`;
+
+      document.getElementById('metrics-line').textContent =
+        `Projected ${fmtUSD(projected)} vs. target ${fmtUSD(targetPrice)} · exchange median ${fmtUSD(median)} · 1h ${delta1h >= 0 ? '+' : ''}${fmtUSD(delta1h)} · ${marketMode} ${dist >= 0 ? '+' : ''}${fmtUSD(dist)} · EMA ${emaUp ? 'UP' : 'DOWN'} · RSI ${rsi} · 3m buy flow ${buyPct3m}% · ${upCandles}/${totalWindowCandles} candles UP`;
+
+      const cur1m = candles1m[candles1m.length - 1];
+      if (cur1m) {
+        const diff1m = cur1m.close - cur1m.open;
+        const swing1m = cur1m.high - cur1m.low;
+        const is1mUp = diff1m >= 0;
+
+        document.getElementById('emotion-title').innerHTML =
+          `<span class="emotion-dot" style="background:${is1mUp ? 'var(--green)' : 'var(--red)'};"></span>MARKET EMOTION ${is1mUp ? 'UP' : 'DOWN'}`;
+        document.getElementById('emotion-title').style.color = is1mUp ? 'var(--green)' : 'var(--red)';
+        document.getElementById('emotion-sub').textContent =
+          `1-minute BTC candle ${is1mUp ? 'up' : 'down'} ${fmtUSD(Math.abs(diff1m))} from open.`;
+
+        const forceEl = document.getElementById('force-label');
+        forceEl.textContent = Math.abs(diff1m) < 3 ? 'Neutral' : (is1mUp ? 'Rising' : 'Falling');
+        forceEl.className = `stat-val ${is1mUp ? 'text-green' : 'text-red'}`;
+        document.getElementById('force-sub').textContent =
+          `${diff1m >= 0 ? '+' : '-'}${fmtUSD(Math.abs(diff1m))} in the last minute`;
+
+        document.getElementById('fluct-label').textContent =
+          swing1m > 75 ? 'High' : (swing1m > 25 ? 'Moderate' : 'Low');
+        document.getElementById('fluct-sub').textContent = `${fmtUSD(swing1m)} swing this minute`;
+
+        updateBadge('badge-1m', '1m', is1mUp);
+        const c5 = aggregateCandles('5m').slice(-1)[0];
+        const c15 = aggregateCandles('15m').slice(-1)[0];
+        if (c5) updateBadge('badge-5m', '5m', c5.close >= c5.open);
+        if (c15) updateBadge('badge-15m', '15m', c15.close >= c15.open);
+      }
+
+      let upPct = polyUpProb;
+      if (upPct === null) {
+        const z = (dist / Math.max(15, (remSec / 60) * 18));
+        upPct = Math.min(99, Math.max(1, Math.round((1 / (1 + Math.exp(-z))) * 100)));
+        document.getElementById('poly-source-note').textContent =
+          `Polymarket slug: ${activeSlug} (Live spot-implied probability)`;
+      }
+      document.getElementById('prob-up-txt').textContent = `${upPct}%`;
+      document.getElementById('prob-down-txt').textContent = `${100 - upPct}%`;
+      document.getElementById('prob-up-bar').style.width = `${upPct}%`;
+      document.getElementById('prob-down-bar').style.width = `${100 - upPct}%`;
+
+      renderChart();
+    }
+
+    function updateBadge(id, label, isUp) {
+      const el = document.getElementById(id);
+      el.textContent = `${label} ${isUp ? 'UP' : 'DOWN'}`;
+      el.className = `t-badge ${isUp ? 'up' : 'down'}`;
+    }
+
+    // --- CONTROLS ---
+    async function setMarketMode(mode) {
+      marketMode = mode;
+      activeSlug = null;
+      lockedGuess = null;
+      targetPrice = null;
+      document.getElementById('btn-5m').classList.toggle('active', mode === '5m');
+      document.getElementById('btn-15m').classList.toggle('active', mode === '15m');
+      document.getElementById('hist-label').textContent =
+        `Recent ${mode === '5m' ? '5-Minute' : '15-Minute'} Settlements (Live History)`;
+      document.getElementById('guess-cadence').textContent =
+        mode === '5m' ? '(guess changes every 45 sec)' : '(guess changes every 3 min)';
+      syncPolymarketRound(true);
+      populateHistoryGrid();
+      tick();
+    }
+
+    function setCandleTf(tf, btn) {
+      candleTf = tf;
+      document.querySelectorAll('.chart-controls .pill-btn').forEach(b => {
+        if (b.id !== 'bot-read-btn') b.classList.remove('active');
+      });
+      btn.classList.add('active');
+      document.getElementById('chart-sub').textContent = `Live exchange candles · ${tf}`;
+      renderChart();
+    }
+
+    function toggleBotRead() {
+      botReadOn = !botReadOn;
+      const btn = document.getElementById('bot-read-btn');
+      btn.textContent = `Bot Read: ${botReadOn ? 'ON' : 'OFF'}`;
+      btn.classList.toggle('active', botReadOn);
+      renderChart();
+    }
+
+    // Boot Sequence: WebSockets + Multi-Exchange REST immediately, non-blocking Polymarket sync
+    (function boot() {
+      initFeeds();
+      syncServerClock();
+      loadHistory();
+      setInterval(tick, 1000);
+      setInterval(() => syncPolymarketRound(false), 5000);
+      setInterval(syncServerClock, 60000);
+    })();
+  </script>
+</body>
+</html>
