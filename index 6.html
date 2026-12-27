@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>letusbull — BTC</title>
+<style>
+:root{color-scheme:light;--bg:#eef1f6;--card:#fff;--line:#d8deea;--text:#101828;--muted:#5d6a80;--up:#087f5b;--down:#c92a2a;--gold:#a66a00;--blue:#2563eb}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#090e17;--card:#111a2b;--line:#222e46;--text:#f4f7fc;--muted:#93a1b8;--up:#2fc48d;--down:#f26363;--gold:#f5b03d;--blue:#4c8dff}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:15px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;padding:12px 12px calc(12px + env(safe-area-inset-bottom))}
+main{max-width:720px;margin:auto;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end}
+.muted,small,label{color:var(--muted);font-size:12px}
+.v{display:block;font-size:16px;font-weight:700}
+#price{font-size:clamp(34px,11vw,52px);font-weight:800;line-height:1.2}
+#call{font-size:40px;font-weight:900;text-align:center}
+#why{text-align:center;min-height:36px;margin-bottom:8px}
+button{font:inherit;font-weight:700;border:1px solid var(--line);background:none;color:var(--muted);padding:8px 14px;border-radius:9px;cursor:pointer}
+button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+input{display:block;width:100%;font-size:16px;padding:9px;border-radius:9px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+.bar{height:6px;border-radius:9px;background:var(--down);overflow:hidden;margin-top:8px}
+.bar i{display:block;height:100%;width:50%;background:var(--up);transition:width .4s}
+#tv{height:440px;padding:0;overflow:hidden}
+#tvbox{height:100%}
+</style>
+</head>
+<body>
+<main>
+<header class="row">
+  <div><strong>🐂 letusbull</strong><div class="muted" id="status">Connecting…</div></div>
+  <div><button data-m="5m" class="on">5m market</button> <button data-m="15m">15m market</button></div>
+</header>
+
+<section class="card">
+  <small>Bitcoin, Coinbase BTC-USD</small>
+  <div id="price">—</div>
+  <div class="three">
+    <div><small>Price to beat</small><span class="v" id="beat">—</span></div>
+    <div><small>Distance</small><span class="v" id="dist">—</span></div>
+    <div><small>Time left</small><span class="v" id="left">—</span></div>
+  </div>
+</section>
+
+<section class="card">
+  <small>Paper-test call</small>
+  <div id="call">NO CALL</div>
+  <p class="muted" id="why"></p>
+  <label>Price to beat, copied from your market<input id="k" type="number" inputmode="decimal" step="0.01"></label>
+  <div class="three" style="margin-top:6px">
+    <label>Up ask ¢<input id="au" type="number" inputmode="decimal"></label>
+    <label>Down ask ¢<input id="ad" type="number" inputmode="decimal"></label>
+    <label>Fee rate<input id="fee" type="number" value="0.07" step="0.01"></label>
+  </div>
+</section>
+
+<section class="card">
+  <div class="three">
+    <div><small>EMA 9/21 trend</small><span class="v" id="ema">—</span></div>
+    <div><small>RSI 14 (1 min)</small><span class="v" id="rsi">—</span></div>
+    <div><small>Buyers, last 60 s</small><span class="v" id="flow">—</span></div>
+  </div>
+  <div class="bar"><i id="flowbar"></i></div>
+</section>
+
+<section class="card">
+  <div class="row"><small>Chart and analysis timeframe</small><span class="muted">Candle closes in <b id="cc">—</b></span></div>
+  <div id="tfs" style="display:flex;flex-wrap:wrap;gap:4px;margin:6px 0"></div>
+  <div class="three" id="day"></div>
+</section>
+<section class="card" id="tv">
+  <div class="tradingview-widget-container" id="tvbox">
+    <div class="tradingview-widget-container__widget" style="height:calc(100% - 22px)"></div>
+    <div class="muted" style="text-align:center"><a href="https://www.tradingview.com/symbols/BTCUSD/?exchange=COINBASE" target="_blank" rel="noopener nofollow" style="color:inherit">BTCUSD chart by TradingView</a></div>
+  </div>
+</section>
+
+<section class="card">
+  <div class="row"><strong>Paper record</strong><button id="reset">Reset</button></div>
+  <p class="muted" id="rec"></p>
+</section>
+<section class="card"><small>Research read, closed candles only</small><div class="v" id="bias">Unavailable</div><p class="muted" id="age"></p><div id="ev"></div><p class="muted" id="inval"></p></section>
+<section class="card"><small>Indicators</small><div class="three" id="ind"></div></section>
+<section class="card"><small>Scalp observations, not instructions</small><div class="muted" id="scalp"></div></section>
+<section class="card"><div class="row"><strong>Backtest these rules</strong><button id="run">Run</button></div>
+<label>Cost per side % (fee + slippage)<input id="cost" type="number" value="0.1" step="0.05"></label><div class="muted" id="bt" style="white-space:pre-line"></div></section>
+<section class="card"><small>Assessment changes</small><div class="muted" id="log" style="white-space:pre-line"></div></section>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const API = 'https://api.exchange.coinbase.com', KEY = 'letusbull_v8';
+let store = {open: [], log: []};
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.open && s.log) store = s; } catch {}
+let mode = '5m', win = '', start = 0, end = 0, px = 0, pxAt = 0, off = 0, seen = 0, tried = 0, ticks = 0;
+let ws, tok, candles = [], trades = [], askAt = {};
+
+const now = () => Date.now() + off;
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} };
+const usd = v => '$' + v.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+function put(id, text, color = '') {
+  const e = $(id);
+  if (e.textContent !== text) e.textContent = text;
+  e.style.color = color && `var(--${color})`;
+}
+async function get(url) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 4000);
+  try {
+    const r = await fetch(url, {signal: c.signal, cache: 'no-store'});
+    if (!r.ok) throw Error(r.status);
+    return await r.json();
+  } finally { clearTimeout(t); }
+}
+
+// ---- Coinbase data ----
+function setPrice(p, t) {
+  if (!(p > 0)) return;
+  px = p; pxAt = Date.now();
+  const m = Math.floor(t / 60000) * 60, c = candles.at(-1);
+  if (!c || m < c.t) return;
+  if (m > c.t) candles.push({t: m, o: p, h: p, l: p, c: p});
+  else { c.h = Math.max(c.h, p); c.l = Math.min(c.l, p); c.c = p; }
+}
+function connect() {
+  if (ws) { ws.onopen = ws.onmessage = ws.onclose = null; ws.close(); }
+  seen = tried = Date.now();
+  const s = ws = new WebSocket('wss://ws-feed.exchange.coinbase.com');
+  s.onopen = () => s.send(JSON.stringify({type: 'subscribe', product_ids: ['BTC-USD'], channels: ['matches', 'heartbeat']}));
+  s.onclose = () => seen = 0;
+  s.onmessage = e => {
+    let d; try { d = JSON.parse(e.data); } catch { return; }
+    seen = Date.now();
+    if (d.type !== 'match' && d.type !== 'last_match') return;
+    const p = +d.price, t = Date.parse(d.time);
+    setPrice(p, t);
+    // Coinbase "side" is the maker's side, so "sell" means a buyer hit the ask
+    if (d.type === 'match') trades.push({t, usd: p * d.size, buy: d.side === 'sell'});
+  };
+}
+async function ticker() {
+  try { setPrice(+(await get(API + '/products/BTC-USD/ticker')).price, now()); } catch {}
+}
+async function clock() {
+  try { const a = Date.now(), d = await get(API + '/time'); off = d.epoch * 1000 - (a + Date.now()) / 2; } catch {}
+}
+async function load() {
+  try {
+    const rows = await get(API + '/products/BTC-USD/candles?granularity=60'), live = candles.at(-1);
+    candles = rows.map(([t, l, h, o, c]) => ({t, o, h, l, c})).reverse();
+    if (live && live.t > candles.at(-1).t) candles.push(live);
+    grade();
+  } catch {}
+}
+// Polymarket asks: best effort. If the browser blocks it, type them in.
+async function odds() {
+  const id = win;
+  try {
+    if (!tok) {
+      const e = await get(`https://gamma-api.polymarket.com/events?slug=btc-updown-${mode}-${start}`);
+      const t = JSON.parse(e[0].markets[0].clobTokenIds);
+      if (id !== win) return;
+      tok = t;
+    }
+    const asks = await Promise.all(tok.map(async t =>
+      Math.min(...(await get('https://clob.polymarket.com/book?token_id=' + t)).asks.map(a => +a.price))));
+    if (id !== win) return;
+    ['au', 'ad'].forEach((f, i) => {
+      if (asks[i] < 1 && document.activeElement !== $(f)) { $(f).value = +(asks[i] * 100).toFixed(1); askAt[f] = Date.now(); }
+    });
+  } catch {}
+}
+
+// ---- Math ----
+const ema = (a, n) => a.reduce((e, x) => e + (x - e) * 2 / (n + 1));
+function rsi(a, n = 14) { // Wilder smoothing, same method TradingView uses
+  let g = 0, l = 0;
+  for (let i = 1; i < a.length; i++) {
+    const d = a[i] - a[i - 1], w = i <= n ? 1 / i : 1 / n;
+    g += (Math.max(d, 0) - g) * w; l += (Math.max(-d, 0) - l) * w;
+  }
+  return l ? 100 - 100 / (1 + g / l) : 100;
+}
+function variance() { // per second, from the last 60 closed 1m candles
+  const c = candles.slice(-61, -1);
+  let s = 0;
+  for (let i = 1; i < c.length; i++) s += Math.log(c[i].c / c[i - 1].c) ** 2;
+  return c.length > 30 ? s / (c.length - 1) / 60 : 0;
+}
+function cdf(z) {
+  const t = 1 / (1 + .2316419 * Math.abs(z));
+  const p = .3989423 * Math.exp(-z * z / 2) * t * (.3193815 + t * (-.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+  return z > 0 ? 1 - p : p;
+}
+
+// ---- Paper record ----
+function grade() {
+  const t = now() / 1000;
+  store.open = store.open.filter(b => {
+    if (t < b.end + 5) return true;
+    const c = candles.find(x => x.t === b.end - 60);
+    if (!c) return t - b.end < 15000;
+    const settle = (c.o + c.h + c.l + c.c) / 4; // stand-in for the final-minute average
+    store.log.push({won: (settle >= b.k) === (b.side === 'UP'), cost: b.cost});
+    return false;
+  });
+  save(); record();
+}
+function record() {
+  const n = store.log.length, w = store.log.filter(x => x.won).length, cost = store.log.reduce((a, x) => a + x.cost, 0);
+  $('rec').textContent = n
+    ? `${w} of ${n} won (${Math.round(w / n * 100)}%). Average cost ${Math.round(cost / n * 100)}¢. Net ${(w - cost).toFixed(2)} dollars at 1 share each. ${n < 200 ? 'Too few to trust yet, aim for 200. ' : ''}Graded on Coinbase, so check close ones against the market.`
+    : 'No finished calls yet.';
+}
+
+// ---- Call logic ----
+function decide(fresh, k, left) {
+  const lock = store.open.find(x => x.id === win), v = variance();
+  let out = 'NO CALL', color = '', why = '';
+  if (lock) {
+    out = lock.side; color = lock.side === 'UP' ? 'up' : 'down';
+    why = `Locked at ${lock.pr}% estimate, ${Math.round(lock.cost * 100)}¢ cost. It can still lose.`;
+  }
+  if (!fresh || !v) why = lock ? 'Feed is stale. Call stays locked.' : 'Waiting for live Coinbase data.';
+  else if (!k) { if (!lock) why = 'Type the exact price to beat.'; }
+  else if (Math.abs(px - k) / px > .02) why = 'That price to beat looks wrong. Check it.';
+  else {
+    const gap = px - k, cut = Math.sign(gap) * Math.max(Math.abs(gap) - 10, 0); // $10 allowance: Coinbase is not Chainlink
+    const p = cdf(Math.log(1 + cut / k) / Math.sqrt(v * Math.max(left - 20, 5)));
+    const side = p >= .5 ? 'UP' : 'DOWN', pr = Math.max(p, 1 - p), f = side === 'UP' ? 'au' : 'ad';
+    const ask = $(f).value / 100, cost = ask + $('fee').value * ask * (1 - ask);
+    if (lock) {
+      const n = Math.round((lock.side === 'UP' ? p : 1 - p) * 100);
+      why = n < 60 ? `Gone against you: ${n}% now. Don’t add money.` : `Locked. Estimate now ${n}%.`;
+    }
+    else if (left < 60) why = 'Final minute. No new calls.';
+    else if (pr < .85) why = `${side} only ${Math.round(pr * 100)}%. Needs 85%.`;
+    else if (!(ask > 0 && ask < 1) || !askAt[f] || Date.now() - askAt[f] > 15000) why = `${side} looks ${Math.round(pr * 100)}%. Needs a fresh ${side} ask.`;
+    else if (pr - ask > .12) why = 'Market disagrees sharply. Check your price to beat. Skip.';
+    else if (pr - cost < .05) why = `Too expensive: ${Math.round(cost * 100)}¢ for a ${Math.round(pr * 100)}% estimate.`;
+    else { store.open.push({id: win, side, k, cost, end, pr: Math.round(pr * 100)}); save(); }
+  }
+  put('call', out, color); put('why', why);
+}
+
+// ---- Screen ----
+function render() {
+  const t = now() / 1000, step = mode === '5m' ? 300 : 900;
+  start = Math.floor(t / step) * step; end = start + step;
+  if (mode + start !== win) {
+    win = mode + start; tok = null; askAt = {};
+    ['k', 'au', 'ad'].forEach(f => $(f).value = '');
+    load(); odds();
+  }
+  const fresh = Date.now() - pxAt < 5000, k = +$('k').value, left = end - t;
+  const first = candles.find(c => c.t === start - 60);
+  const beat = k || (first ? (first.o + first.h + first.l + first.c) / 4 : 0);
+  put('status', fresh ? '● Live from Coinbase' : '○ Price is stale, reconnecting…', fresh ? 'up' : 'down');
+  put('price', px ? usd(px) : '—');
+  put('beat', beat ? (k ? '' : '≈ ') + usd(beat) : '—', 'gold');
+  const d = px - beat;
+  put('dist', px && beat ? (d >= 0 ? '+' : '−') + usd(Math.abs(d)) : '—', px && beat ? (d >= 0 ? 'up' : 'down') : '');
+  const s = Math.max(0, Math.ceil(left));
+  put('left', `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+
+  const a = candles.map(c => c.c);
+  if (a.length > 21) {
+    const up = ema(a, 9) >= ema(a, 21);
+    put('ema', up ? 'Up' : 'Down', up ? 'up' : 'down');
+    put('rsi', rsi(a).toFixed(0));
+  }
+  trades = trades.filter(x => now() - x.t < 60000);
+  let buys = 0, total = 0;
+  for (const x of trades) { total += x.usd; if (x.buy) buys += x.usd; }
+  const share = total ? Math.round(buys / total * 100) : 50;
+  put('flow', total ? share + '%' : '—');
+  $('flowbar').style.width = share + '%';
+  decide(fresh, k, left);
+}
+
+// ---- Start ----
+const modeButtons = document.querySelectorAll('[data-m]');
+modeButtons.forEach(b => b.onclick = () => {
+  mode = b.dataset.m; win = '';
+  modeButtons.forEach(x => x.classList.toggle('on', x === b));
+});
+['au', 'ad'].forEach(f => $(f).oninput = () => askAt[f] = Date.now());
+$('reset').onclick = () => { if (confirm('Erase the paper record?')) { store = {open: [], log: []}; save(); record(); } };
+
+const tv = document.createElement('script');
+tv.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
+tv.async = true;
+tv.textContent = JSON.stringify({
+  autosize: true, symbol: 'COINBASE:BTCUSD', interval: '1', timezone: 'Etc/UTC', style: '1', locale: 'en',
+  theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+  allow_symbol_change: false, studies: ['STD;RSI'], support_host: 'https://www.tradingview.com'
+});
+$('tvbox').appendChild(tv);
+
+connect(); record(); clock().then(load);
+setInterval(render, 250);
+setInterval(() => {
+  ticks++;
+  if (Date.now() - seen > 8000 && Date.now() - tried > 3000) connect();
+  if (Date.now() - pxAt > 4000) ticker();
+  if (ticks % 5 === 0) odds();
+  if (ticks % 20 === 0) load();
+  if (ticks % 60 === 0) clock();
+}, 1000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { connect(); clock().then(load); } });
+</script>
+<script>
+const TF = {'1m':60,'3m':180,'5m':300,'15m':900,'30m':1800,'1h':3600,'4h':14400};
+const TVI = {'1m':'1','3m':'3','5m':'5','15m':'15','30m':'30','1h':'60','4h':'240'};
+const H = 3, LKEY = 'letusbull_log';
+let tf = '1m', cache = {}, last = {}, logs = [], working = false, day = {};
+let book = {bid: new Map(), ask: new Map()}, bws, bAt = 0, bTry = 0;
+try { logs = JSON.parse(localStorage.getItem(LKEY)) || []; } catch {}
+
+async function fetchC(sec) {
+  const base = {180:60, 1800:900, 14400:3600}[sec] || sec, pages = Math.ceil(3 * sec / base), m = new Map(), t0 = Math.floor(now() / 1000);
+  const iso = s => new Date(s * 1000).toISOString();
+  for (let k = 0; k < pages; k++) {
+    const e = t0 - k * 300 * base;
+    (await get(`${API}/products/BTC-USD/candles?granularity=${base}&start=${iso(e - 300 * base)}&end=${iso(e)}`))
+      .forEach(([t,l,h,o,c,v]) => m.set(t, {t,o,h,l,c,v}));
+    await new Promise(r => setTimeout(r, 150)); // stay under rate limits
+  }
+  const out = [];
+  for (const x of [...m.values()].sort((a,b) => a.t - b.t)) {
+    const t = x.t - x.t % sec, y = out.at(-1);
+    if (y && y.t === t) { y.h = Math.max(y.h, x.h); y.l = Math.min(y.l, x.l); y.c = x.c; y.v += x.v; }
+    else out.push({...x, t});
+  }
+  return out.filter(x => x.t + sec <= t0);
+}
+
+const emaS = (a, n) => { let e = a[0]; return a.map(x => e += (x - e) * 2 / (n + 1)); };
+const rma = (a, n) => { let e = 0; return a.map((x, i) => e += (x - e) / Math.min(i + 1, n)); };
+function calc(c) {
+  const cl = c.map(x => x.c), d = cl.map((x, i) => i ? x - cl[i-1] : 0);
+  const rsiN = n => { const g = rma(d.map(x => Math.max(x, 0)), n), l = rma(d.map(x => Math.max(-x, 0)), n); return g.map((x, i) => l[i] ? 100 - 100 / (1 + x / l[i]) : 100); };
+  const move = up => c.map((x, i) => { if (!i) return 0; const u = x.h - c[i-1].h, w = c[i-1].l - x.l; return up ? (u > w && u > 0 ? u : 0) : (w > u && w > 0 ? w : 0); });
+  const p = rma(move(true), 14), q = rma(move(false), 14);
+  const e26 = emaS(cl, 26), macd = emaS(cl, 12).map((x, i) => x - e26[i]), sig = emaS(macd, 9), r14 = rsiN(14);
+  let dn, pv = 0, vv = 0;
+  return {
+    e9: emaS(cl, 9), e21: emaS(cl, 21), e50: emaS(cl, 50), e200: emaS(cl, 200), r7: rsiN(7), r14, macd, sig,
+    atr: rma(c.map((x, i) => i ? Math.max(x.h - x.l, Math.abs(x.h - cl[i-1]), Math.abs(x.l - cl[i-1])) : x.h - x.l), 14),
+    adx: rma(p.map((x, i) => x + q[i] ? Math.abs(x - q[i]) / (x + q[i]) * 100 : 0), 14),
+    vwap: c.map(x => { const k = Math.floor(x.t / 86400); if (k !== dn) { dn = k; pv = vv = 0; } pv += (x.h + x.l + x.c) / 3 * x.v; vv += x.v; return vv ? pv / vv : x.c; })
+  };
+}
+const prior = (c, i) => c.slice(Math.max(0, i - 20), i);
+const hi = (c, i) => Math.max(...prior(c, i).map(x => x.h));
+const lo = (c, i) => Math.min(...prior(c, i).map(x => x.l));
+const avgV = (c, i) => prior(c, i).reduce((a, x) => a + x.v, 0) / 20;
+function votes(c, S, i) {
+  const x = c[i], g = Math.sign;
+  return [['EMA 9/21', g(S.e9[i] - S.e21[i])], ['EMA 200', g(x.c - S.e200[i])], ['MACD', g(S.macd[i] - S.sig[i])],
+    ['RSI 14', S.r14[i] > 55 ? 1 : S.r14[i] < 45 ? -1 : 0], ['VWAP', g(x.c - S.vwap[i])],
+    ['Volume spike', x.v > 1.5 * avgV(c, i) ? g(x.c - x.o) : 0], ['20-bar breakout', x.c > hi(c, i) ? 1 : x.c < lo(c, i) ? -1 : 0]];
+}
+const total = v => v.reduce((a, b) => a + b[1], 0);
+const lean = s => s >= 3 ? 'Bullish lean' : s <= -3 ? 'Bearish lean' : 'Mixed';
+// Signal at candle close, entry at next open, exit H candles later. No look-ahead.
+function sim(c, S) {
+  const cost = $('cost').value / 100, out = [];
+  for (let i = 200; i + H < c.length; i++) {
+    const s = total(votes(c, S, i)); if (Math.abs(s) < 3) continue;
+    const dir = Math.sign(s), move = dir * (c[i+H].c / c[i+1].o - 1);
+    out.push({dir, r: move - 2 * cost, hit: move > 0, trend: S.adx[i] >= 25, old: i < 200 + (c.length - 200) * .7});
+    i += H - 1;
+  }
+  return out;
+}
+const pct = a => a.length ? Math.round(a.filter(t => t.hit).length / a.length * 100) : 0;
+$('run').onclick = () => {
+  const d = cache[TF[tf]];
+  if (!d) return $('bt').textContent = 'Data unavailable.';
+  const {c, S} = d, T = sim(c, S);
+  const row = (name, a) => {
+    if (!a.length) return name + ': no trades';
+    let eq = 1, pk = 1, dd = 0;
+    for (const t of a) { eq *= 1 + t.r; pk = Math.max(pk, eq); dd = Math.max(dd, 1 - eq / pk); }
+    return `${name}: ${a.length} trades, ${pct(a)}% right, avg ${(a.reduce((s, t) => s + t.r, 0) / a.length * 100).toFixed(3)}% after costs, drawdown ${(dd * 100).toFixed(1)}%`;
+  };
+  $('bt').textContent = [row('All', T), row('Older 70%', T.filter(t => t.old)), row('Newest 30%', T.filter(t => !t.old)),
+    row('Trending', T.filter(t => t.trend)), row('Choppy', T.filter(t => !t.trend)),
+    `Baseline, buy and hold: ${((c.at(-1).c / c[200].c - 1) * 100).toFixed(2)}%. Shorts are simulated.`].join('\n');
+};
+
+function bconnect() {
+  if (bws) { bws.onopen = bws.onmessage = null; bws.close(); }
+  bAt = bTry = Date.now(); book = {bid: new Map(), ask: new Map()};
+  const s = bws = new WebSocket('wss://ws-feed.exchange.coinbase.com');
+  s.onopen = () => s.send(JSON.stringify({type: 'subscribe', product_ids: ['BTC-USD'], channels: ['level2_batch']}));
+  s.onmessage = e => {
+    const d = JSON.parse(e.data);
+    if (d.type === 'snapshot') { book.bid = new Map(d.bids.map(([p,z]) => [+p, +z])); book.ask = new Map(d.asks.map(([p,z]) => [+p, +z])); }
+    else if (d.type === 'l2update') for (const [side,p,z] of d.changes) { const m = book[side === 'buy' ? 'bid' : 'ask']; +z ? m.set(+p, +z) : m.delete(+p); }
+    else return;
+    bAt = Date.now();
+  };
+}
+function imbalance() {
+  if (Date.now() - bAt > 5000 || !book.bid.size) return 'Unavailable';
+  let b = 0, a = 0;
+  for (const [p,z] of book.bid) if (p >= px * .999) b += z;
+  for (const [p,z] of book.ask) if (p <= px * 1.001) a += z;
+  return a + b ? Math.round((b - a) / (a + b) * 100) + '% bid' : 'Unavailable';
+}
+async function stats() { try { day = await get(API + '/products/BTC-USD/stats'); day.at = Date.now(); } catch {} }
+async function work() {
+  if (working) return; working = true;
+  for (const sec of [TF[tf], 60, 180]) {
+    const d = cache[sec];
+    if (d && now() / 1000 < d.next) continue;
+    try { const c = await fetchC(sec); cache[sec] = {c, S: calc(c), next: Math.max(c.at(-1).t + 2 * sec + 3, now() / 1000 + 10)}; } catch {}
+  }
+  working = false;
+}
+const cells = a => a.map(([k,v]) => `<div><small>${k}</small><span class="v">${v}</span></div>`).join('');
+function scalp(sec) {
+  const d = cache[sec]; if (!d) return `${sec/60}m: unavailable`;
+  const {c, S} = d, i = c.length - 1, x = c[i];
+  const cross = (S.e9[i] > S.e21[i]) !== (S.e9[i-1] > S.e21[i-1]);
+  const flip = Math.abs(x.c - x.o) > S.atr[i] && Math.sign(x.c - x.o) !== Math.sign(c[i-1].c - c[i-4].o);
+  return `${sec/60}m: 5-bar move ${((x.c / c[i-5].c - 1) * 100).toFixed(2)}%, volume ${(x.v / avgV(c, i)).toFixed(1)}× average, ${x.c > S.vwap[i] ? 'above' : 'below'} VWAP${cross ? ', EMA cross' : ''}${flip ? ', sharp reversal' : ''}`;
+}
+function paint() {
+  const sec = TF[tf], left = sec - Math.floor(now() / 1000) % sec, d = cache[sec];
+  put('cc', `${Math.floor(left / 3600)}:${String(Math.floor(left / 60) % 60).padStart(2,'0')}:${String(left % 60).padStart(2,'0')}`);
+  const ok = day.at && Date.now() - day.at < 90000, chg = ok && px ? (px / day.open - 1) * 100 : null;
+  $('day').innerHTML = cells([['24h change', chg === null ? 'Unavailable' : chg.toFixed(2) + '%'], ['24h high', ok ? usd(+day.high) : 'Unavailable'],
+    ['24h low', ok ? usd(+day.low) : 'Unavailable'], ['24h volume', ok ? Math.round(day.volume).toLocaleString() + ' BTC' : 'Unavailable'],
+    ['Book ±0.1%', imbalance()], ['ATR % of price', d ? (d.S.atr.at(-1) / d.c.at(-1).c * 100).toFixed(2) + '%' : 'Unavailable']]);
+  $('scalp').innerHTML = scalp(60) + '<br>' + scalp(180);
+  $('log').textContent = logs.join('\n') || 'No changes yet.';
+  if (!d || now() / 1000 - d.c.at(-1).t > 3 * sec) {
+    put('bias', d ? 'Stale data, no read' : 'Unavailable', 'gold');
+    ['age','ev','inval','ind'].forEach(id => $(id).textContent = '');
+    return;
+  }
+  const {c, S} = d, i = c.length - 1, v = votes(c, S, i), s = total(v), L = lean(s);
+  put('bias', `${tf}: ${L} (${s > 0 ? '+' : ''}${s} of 7)`, s >= 3 ? 'up' : s <= -3 ? 'down' : 'gold');
+  const names = n => v.filter(x => x[1] === n).map(x => x[0]).join(', ') || 'none';
+  $('ev').innerHTML = `<div class="up">Bullish: ${names(1)}</div><div class="down">Bearish: ${names(-1)}</div><div class="muted">Neutral: ${names(0)}</div>`;
+  const same = Math.abs(s) >= 3 ? sim(c, S).filter(t => t.dir === Math.sign(s)) : [];
+  put('age', `Candle closed ${Math.round(now() / 1000 - c[i].t - sec)}s ago.${S.adx[i] < 20 ? ' Weak trend, expect flips.' : ''}${same.length ? ` Past signals this way: ${pct(same)}% right, ${same.length} samples.` : ''}`);
+  put('inval', s >= 3 ? `Invalid on a close below ${usd(S.e21[i])} (EMA 21).` : s <= -3 ? `Invalid on a close above ${usd(S.e21[i])} (EMA 21).` : `Watch for a close above ${usd(hi(c, i+1))} or below ${usd(lo(c, i+1))}.`);
+  $('ind').innerHTML = cells([['EMA 9', usd(S.e9[i])], ['EMA 21', usd(S.e21[i])], ['EMA 50', usd(S.e50[i])], ['EMA 200', usd(S.e200[i])],
+    ['RSI 7 / 14', `${S.r7[i].toFixed(0)} / ${S.r14[i].toFixed(0)}`], ['MACD hist', (S.macd[i] - S.sig[i]).toFixed(1)], ['VWAP (UTC day)', usd(S.vwap[i])],
+    ['ADX', S.adx[i].toFixed(0)], ['20-bar range', `${Math.round(lo(c, i+1))}–${Math.round(hi(c, i+1))}`]]);
+  const was = last[tf];
+  if (was && was.t !== c[i].t && was.L !== L) {
+    logs.unshift(`${new Date().toLocaleString()} ${tf}: ${was.L} → ${L}. Changed: ${v.filter((x, k) => x[1] !== was.v[k][1]).map(x => x[0]).join(', ')}. ${Math.abs(s - was.s) >= 3 ? 'Significant.' : 'Small shift, may be noise.'}`);
+    logs = logs.slice(0, 20);
+    try { localStorage.setItem(LKEY, JSON.stringify(logs)); } catch {}
+  }
+  last[tf] = {t: c[i].t, L, v, s};
+}
+
+function drawChart() {
+  const box = $('tvbox');
+  box.innerHTML = '<div class="tradingview-widget-container__widget" style="height:calc(100% - 22px)"></div><div class="muted" style="text-align:center"><a href="https://www.tradingview.com/symbols/BTCUSD/?exchange=COINBASE" target="_blank" rel="noopener nofollow" style="color:inherit">BTCUSD chart by TradingView</a></div>';
+  const s = document.createElement('script');
+  s.src = tv.src; s.async = true; s.textContent = JSON.stringify({...JSON.parse(tv.textContent), interval: TVI[tf]});
+  box.appendChild(s);
+}
+function pick(k) {
+  tf = k; $('bt').textContent = '';
+  $('tfs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.t === k));
+  work().then(paint); paint();
+}
+$('tfs').innerHTML = Object.keys(TF).map(k => `<button data-t="${k}">${k}</button>`).join('');
+$('tfs').querySelectorAll('button').forEach(b => b.onclick = () => { pick(b.dataset.t); drawChart(); });
+pick('1m'); bconnect(); stats();
+setInterval(() => { work(); paint(); if (Date.now() - bAt > 8000 && Date.now() - bTry > 8000) bconnect(); }, 2000);
+setInterval(stats, 30000);
+</script>
+</body>
+</html>
